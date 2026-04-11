@@ -78,9 +78,29 @@ public struct AppConfig: Codable, Equatable, Sendable {
         public init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
             enabled = try container.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
-            toggle = try container.decodeIfPresent(ShortcutDescriptor.self, forKey: .toggle) ?? .toggleDefault
-            increaseIntensity = try container.decodeIfPresent(ShortcutDescriptor.self, forKey: .increaseIntensity) ?? .increaseDefault
-            decreaseIntensity = try container.decodeIfPresent(ShortcutDescriptor.self, forKey: .decreaseIntensity) ?? .decreaseDefault
+            toggle = if container.contains(.toggle) {
+                try container.decodeIfPresent(ShortcutDescriptor.self, forKey: .toggle)
+            } else {
+                .toggleDefault
+            }
+            increaseIntensity = if container.contains(.increaseIntensity) {
+                try container.decodeIfPresent(ShortcutDescriptor.self, forKey: .increaseIntensity)
+            } else {
+                .increaseDefault
+            }
+            decreaseIntensity = if container.contains(.decreaseIntensity) {
+                try container.decodeIfPresent(ShortcutDescriptor.self, forKey: .decreaseIntensity)
+            } else {
+                .decreaseDefault
+            }
+        }
+
+        public func encode(to encoder: Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(enabled, forKey: .enabled)
+            try container.encode(toggle, forKey: .toggle)
+            try container.encode(increaseIntensity, forKey: .increaseIntensity)
+            try container.encode(decreaseIntensity, forKey: .decreaseIntensity)
         }
     }
 
