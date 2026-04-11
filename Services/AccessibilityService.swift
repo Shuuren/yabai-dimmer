@@ -1,0 +1,218 @@
+import AppKit
+@preconcurrency import ApplicationServices
+import Foundation
+
+@MainActor
+public final class AccessibilityService {
+    public private(set) var isTrusted: Bool = AXIsProcessTrusted()
+    public var onFocusedWindowChange: ((FocusedWindowSnapshot?) -> Void)?
+    public var onPermissionChange: ((Bool) -> Void)?
+
+    private let log: AppLogger
+    private var workspaceObservers: [NSObjectProtocol] = []
+    private var observer: AXObserver?
+    private var observedPID: pid_t?
+    private var observedWindow: AXUIElement?
+
+    public init(logRouter: LogRouter = .shared) {
+        self.log = AppLogger.make(category: "accessibility", router: logRouter)
+    }
+
+    public func start() {
+        refreshPermissionStatus()
+
+        let workspaceCenter = NSWorkspace.shared.notificationCenter
+        workspaceObservers.append(
+            workspaceCenter.addObserver(
+                forName: NSWorkspace.didActivateApplicationNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    self?.refreshNow(source: "workspace_activate")
+                }
+            }
+        )
+        workspaceObservers.append(
+            workspaceCenter.addObserver(
+                forName: NSWorkspace.activeSpaceDidChangeNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    self?.refreshNow(source: "space_changed")
+                }
+            }
+        )
+
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.refreshNow(source: "display_changed")
+            }
+        }
+
+        refreshNow(source: "startup")
+    }
+
+    @discardableResult
+    public func requestPermissionPrompt() -> Bool {
+        let options = [kAXTrustedCheckOptionPrompt.takeRetainedValue() as String: true] as CFDictionary
+        let granted = AXIsProcessTrustedWithOptions(options)
+        refreshPermissionStatus()
+        return granted
+    }
+
+    public func refreshNow(source: String) {
+        refreshPermissionStatus()
+        guard isTrusted else {
+            onFocusedWindowChange?(nil)
+            return
+        }
+
+        do {
+            let snapshot = try currentFocusedWindowSnapshot()
+            installObserverIfNeeded(pid: snapshot.pid)
+            observeWindowElementIfNeeded(snapshot.pid)
+            onFocusedWindowChange?(snapshot)
+            log.trace("Resolved focused window", metadata: [
+                "source": source,
+                "bundleID": snapshot.bundleID,
+                "pid": String(snapshot.pid)
+            ])
+        } catch {
+            onFocusedWindowChange?(nil)
+            log.warning("Unable to resolve focused window", metadata: [
+                "source": source,
+                "error": error.localizedDescription
+            ])
+        }
+    }
+
+    private func refreshPermissionStatus() {
+        let status = AXIsProcessTrusted()
+        guard status != isTrusted else { return }
+        isTrusted = status
+        onPermissionChange?(status)
+    }
+
+    private func currentFocusedWindowSnapshot() throws -> FocusedWindowSnapshot {
+        guard let app = NSWorkspace.shared.frontmostApplication else {
+            throw AccessibilityError.missingFocusedApplication
+        }
+
+        let appElement = AXUIElementCreateApplication(app.processIdentifier)
+        guard let windowElement = try copyAttribute(.focusedWindow, from: appElement) else {
+            throw AccessibilityError.missingFocusedWindow
+        }
+
+        let frame = try frame(of: windowElement)
+        return FocusedWindowSnapshot(
+            pid: app.processIdentifier,
+            bundleID: app.bundleIdentifier ?? "unknown.bundle",
+            appName: app.localizedName ?? "Unknown",
+            frame: frame
+        )
+    }
+
+    private func installObserverIfNeeded(pid: pid_t) {
+        guard observedPID != pid else { return }
+
+        if let observer {
+            CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .defaultMode)
+        }
+
+        observedPID = pid
+        let callback: AXObserverCallback = { _, _, notification, context in
+            let service = Unmanaged<AccessibilityService>.fromOpaque(context!).takeUnretainedValue()
+            service.handle(notification: notification as String)
+        }
+
+        var createdObserver: AXObserver?
+        let result = AXObserverCreate(pid, callback, &createdObserver)
+
+        guard result == .success, let createdObserver else {
+            log.warning("Unable to create AX observer", metadata: ["pid": String(pid), "result": String(result.rawValue)])
+            return
+        }
+
+        observer = createdObserver
+        CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(createdObserver), .defaultMode)
+
+        let appElement = AXUIElementCreateApplication(pid)
+        let context = UnsafeMutableRawPointer(Unmanaged.passUnretained(self).toOpaque())
+        AXObserverAddNotification(createdObserver, appElement, kAXFocusedWindowChangedNotification as CFString, context)
+        AXObserverAddNotification(createdObserver, appElement, kAXMainWindowChangedNotification as CFString, context)
+        log.info("Installed AX observer", metadata: ["pid": String(pid)])
+    }
+
+    private func observeWindowElementIfNeeded(_ pid: pid_t) {
+        guard let observer else { return }
+        let appElement = AXUIElementCreateApplication(pid)
+        guard let windowElement = try? copyAttribute(.focusedWindow, from: appElement) else {
+            observedWindow = nil
+            return
+        }
+
+        guard observedWindow.map({ CFEqual($0, windowElement) }) != true else {
+            return
+        }
+
+        observedWindow = windowElement
+        let context = UnsafeMutableRawPointer(Unmanaged.passUnretained(self).toOpaque())
+        AXObserverAddNotification(observer, windowElement, kAXMovedNotification as CFString, context)
+        AXObserverAddNotification(observer, windowElement, kAXResizedNotification as CFString, context)
+        AXObserverAddNotification(observer, windowElement, kAXUIElementDestroyedNotification as CFString, context)
+    }
+
+    private func handle(notification: String) {
+        refreshNow(source: notification)
+    }
+
+    private func copyAttribute(_ attribute: AXAttribute, from element: AXUIElement) throws -> AXUIElement? {
+        var value: CFTypeRef?
+        let result = AXUIElementCopyAttributeValue(element, attribute.rawValue as CFString, &value)
+        guard result == .success else {
+            throw AccessibilityError.attributeFailure("\(attribute.rawValue): \(result.rawValue)")
+        }
+        guard let value else { return nil }
+        return (value as! AXUIElement)
+    }
+
+    private func frame(of element: AXUIElement) throws -> CGRect {
+        let position = try pointAttribute(.position, from: element)
+        let size = try sizeAttribute(.size, from: element)
+        return CGRect(origin: position, size: size)
+    }
+
+    private func pointAttribute(_ attribute: AXAttribute, from element: AXUIElement) throws -> CGPoint {
+        var value: CFTypeRef?
+        let result = AXUIElementCopyAttributeValue(element, attribute.rawValue as CFString, &value)
+        guard result == .success, let value else {
+            throw AccessibilityError.attributeFailure("\(attribute.rawValue): \(result.rawValue)")
+        }
+        var point = CGPoint.zero
+        AXValueGetValue(value as! AXValue, .cgPoint, &point)
+        return point
+    }
+
+    private func sizeAttribute(_ attribute: AXAttribute, from element: AXUIElement) throws -> CGSize {
+        var value: CFTypeRef?
+        let result = AXUIElementCopyAttributeValue(element, attribute.rawValue as CFString, &value)
+        guard result == .success, let value else {
+            throw AccessibilityError.attributeFailure("\(attribute.rawValue): \(result.rawValue)")
+        }
+        var size = CGSize.zero
+        AXValueGetValue(value as! AXValue, .cgSize, &size)
+        return size
+    }
+}
+
+private enum AXAttribute: String {
+    case focusedWindow = "AXFocusedWindow"
+    case position = "AXPosition"
+    case size = "AXSize"
+}

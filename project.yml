@@ -1,0 +1,65 @@
+name: YabaiDimmer
+options:
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: 6.0
+    SWIFT_STRICT_CONCURRENCY: complete
+    MACOSX_DEPLOYMENT_TARGET: 14.0
+    DEVELOPMENT_TEAM: ""
+targets:
+  YabaiDimmerCore:
+    type: framework
+    platform: macOS
+    sources:
+      - Core
+      - Services
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.renshuuuu.yabaidimmer.core
+        GENERATE_INFOPLIST_FILE: YES
+  YabaiDimmer:
+    type: application
+    platform: macOS
+    sources:
+      - App
+    dependencies:
+      - target: YabaiDimmerCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.renshuuuu.yabaidimmer
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: YabaiDimmer
+        INFOPLIST_KEY_LSUIElement: YES
+  ydimmerctl:
+    type: tool
+    platform: macOS
+    sources:
+      - CLI
+    dependencies:
+      - target: YabaiDimmerCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.renshuuuu.yabaidimmer.ydimmerctl
+        GENERATE_INFOPLIST_FILE: YES
+  YabaiDimmerTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - Tests
+    dependencies:
+      - target: YabaiDimmerCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.renshuuuu.yabaidimmer.tests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  YabaiDimmer:
+    build:
+      targets:
+        YabaiDimmer: all
+        ydimmerctl: all
+        YabaiDimmerTests: test
+    test:
+      targets:
+        - YabaiDimmerTests

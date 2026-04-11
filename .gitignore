@@ -1,0 +1,14 @@
+.DS_Store
+.build
+DerivedData/
+xcuserdata/
+*.xcworkspace
+*.xccheckout
+*.moved-aside
+*.xcuserstate
+*.swp
+*.orig
+*.playground
+build/
+YabaiDimmer.xcodeproj/project.xcworkspace/xcuserdata/
+
