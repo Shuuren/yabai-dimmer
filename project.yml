@@ -29,7 +29,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.renshuuuu.yabaidimmer
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: YabaiDimmer
-        INFOPLIST_KEY_LSUIElement: NO
+        INFOPLIST_KEY_LSUIElement: YES
   ydimmerctl:
     type: tool
     platform: macOS

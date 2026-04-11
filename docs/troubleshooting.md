@@ -2,7 +2,7 @@
 
 ## No dimming appears
 
-- Confirm the app is running from the menu bar.
+- Confirm the app process is running and reopen it from Spotlight or `open -a YabaiDimmer` if the settings window is closed.
 - Check `Grant Accessibility Permission…` in the menu.
 - Inspect `~/Library/Application Support/YabaiDimmer/diagnostics.json`.
 - Inspect logs in `~/Library/Logs/YabaiDimmer/`.
@@ -21,4 +21,3 @@
 
 - Use `ydimmerctl signal space_changed` once to test the transition suppression path.
 - Check whether the front app is in the ignore list.
-

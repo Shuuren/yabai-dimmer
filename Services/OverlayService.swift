@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import QuartzCore
 
 @MainActor
 public final class OverlayService {
@@ -99,7 +100,7 @@ final class OverlayPanel: NSPanel {
         overlayView.overlayStyle = style
         overlayView.displayFrame = plan.display.frame
         overlayView.visibleFrame = plan.display.visibleFrame
-        overlayView.cutout = plan.cutout
+        overlayView.cutouts = plan.cutouts
 
         if plan.hidden {
             hide(animated: animated)
@@ -117,17 +118,28 @@ final class OverlayPanel: NSPanel {
     }
 
     private func animateAlpha(to value: Double, animated: Bool, durationMs: Int) {
-        orderFrontRegardless()
         if animated {
+            if value > 0 {
+                orderFrontRegardless()
+            }
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = Double(durationMs) / 1000
+                context.timingFunction = CAMediaTimingFunction(name: .easeOut)
                 animator().alphaValue = value
+            } completionHandler: { [weak self] in
+                guard let self, value == 0 else { return }
+                Task { @MainActor in
+                    self.orderOut(nil)
+                }
             }
         } else {
+            if value > 0 {
+                orderFrontRegardless()
+            }
             alphaValue = value
-        }
-        if value == 0 {
-            orderOut(nil)
+            if value == 0 {
+                orderOut(nil)
+            }
         }
     }
 }
@@ -146,7 +158,7 @@ final class OverlayView: NSView {
         didSet { needsDisplay = true }
     }
 
-    var cutout: CGRect? {
+    var cutouts: [CGRect] = [] {
         didSet { needsDisplay = true }
     }
 
@@ -159,7 +171,7 @@ final class OverlayView: NSView {
 
         let dimRect = GeometryPlanner.displayLocalVisibleRect(for: visibleFrame, in: displayFrame)
         let boundsPath = NSBezierPath(rect: dimRect)
-        if let cutout {
+        for cutout in cutouts {
             let localRect = GeometryPlanner
                 .displayLocalRect(for: cutout, in: displayFrame)
                 .intersection(dimRect)
@@ -171,9 +183,9 @@ final class OverlayView: NSView {
                     yRadius: overlayStyle.cutoutCornerRadius
                 )
                 boundsPath.append(rounded)
-                boundsPath.windingRule = .evenOdd
             }
         }
+        boundsPath.windingRule = .evenOdd
 
         color.setFill()
         boundsPath.fill()

@@ -5,7 +5,11 @@ public enum BridgeAction: String, Codable, Sendable {
     case reloadConfig = "reload-config"
     case enable
     case disable
+    case toggle
     case pause
+    case showSettings = "show-settings"
+    case increaseIntensity = "increase-intensity"
+    case decreaseIntensity = "decrease-intensity"
     case signal
 }
 
@@ -56,4 +60,3 @@ public struct YabaiBridgeMessage: Codable, Equatable, Sendable {
         }
     }
 }
-

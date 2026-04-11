@@ -12,6 +12,12 @@ final class AppConfigTests: XCTestCase {
         XCTAssertThrowsError(try config.validated())
     }
 
+    func testInvalidDelayFailsValidation() {
+        var config = AppConfig.default
+        config.overlayStyle.animationDelayMs = 3200
+        XCTAssertThrowsError(try config.validated())
+    }
+
     func testRegexIgnoreRuleMatches() throws {
         let rule = IgnoreRule(type: .bundleIdRegex, pattern: "^com\\.apple\\.")
         try rule.validate()

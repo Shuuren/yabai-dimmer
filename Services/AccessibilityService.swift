@@ -1,5 +1,6 @@
 import AppKit
 @preconcurrency import ApplicationServices
+import CoreGraphics
 import Foundation
 
 @MainActor
@@ -109,12 +110,20 @@ public final class AccessibilityService {
             throw AccessibilityError.missingFocusedWindow
         }
 
-        let frame = try frame(of: windowElement)
+        let focusedWindow = try windowSnapshot(from: windowElement)
+        let appWindows = try visibleApplicationWindows(from: appElement)
+        let preferredWindow = selectPreferredWindow(focusedWindow: focusedWindow, appWindows: appWindows)
         return FocusedWindowSnapshot(
+            id: preferredWindow.id,
             pid: app.processIdentifier,
             bundleID: app.bundleIdentifier ?? "unknown.bundle",
             appName: app.localizedName ?? "Unknown",
-            frame: frame
+            frame: preferredWindow.frame,
+            title: preferredWindow.title,
+            role: preferredWindow.role,
+            subrole: preferredWindow.subrole,
+            layer: preferredWindow.layer,
+            appWindows: appWindows
         )
     }
 
@@ -188,6 +197,70 @@ public final class AccessibilityService {
         return CGRect(origin: position, size: size)
     }
 
+    private func windowSnapshot(from element: AXUIElement) throws -> WindowSnapshot {
+        let frame = try frame(of: element)
+        let windowID = intAttribute(named: .windowNumber, from: element)
+        let role = stringAttribute(named: .role, from: element)
+        let subrole = stringAttribute(named: .subrole, from: element)
+        let title = stringAttribute(named: .title, from: element)
+        let cgInfo = windowID.flatMap(windowInfo(for:))
+
+        return WindowSnapshot(
+            id: windowID,
+            frame: frame,
+            title: title,
+            role: role,
+            subrole: subrole,
+            layer: cgInfo?.layer,
+            isOnScreen: cgInfo?.isOnScreen ?? true
+        )
+    }
+
+    private func visibleApplicationWindows(from appElement: AXUIElement) throws -> [WindowSnapshot] {
+        guard let windowsArray = try copyArrayAttribute(.windows, from: appElement) else {
+            return []
+        }
+
+        let windows = windowsArray.compactMap { element -> WindowSnapshot? in
+            do {
+                return try windowSnapshot(from: element)
+            } catch {
+                return nil
+            }
+        }
+
+        let filtered = windows.filter { window in
+            guard window.isOnScreen else { return false }
+            guard !window.frame.isEmpty, !window.frame.isNull else { return false }
+            if let layer = window.layer, layer != 0 {
+                return false
+            }
+            return true
+        }
+
+        return filtered.sorted { lhs, rhs in
+            if lhs.area == rhs.area {
+                return lhs.frame.minY < rhs.frame.minY
+            }
+            return lhs.area > rhs.area
+        }
+    }
+
+    private func selectPreferredWindow(
+        focusedWindow: WindowSnapshot,
+        appWindows: [WindowSnapshot]
+    ) -> WindowSnapshot {
+        guard focusedWindow.isLikelyAuxiliary else {
+            return focusedWindow
+        }
+
+        if let replacement = appWindows.first(where: { !$0.isLikelyAuxiliary }) {
+            return replacement
+        }
+
+        return focusedWindow
+    }
+
     private func pointAttribute(_ attribute: AXAttribute, from element: AXUIElement) throws -> CGPoint {
         var value: CFTypeRef?
         let result = AXUIElementCopyAttributeValue(element, attribute.rawValue as CFString, &value)
@@ -209,10 +282,59 @@ public final class AccessibilityService {
         AXValueGetValue(value as! AXValue, .cgSize, &size)
         return size
     }
+
+    private func stringAttribute(named attribute: AXAttribute, from element: AXUIElement) -> String? {
+        var value: CFTypeRef?
+        let result = AXUIElementCopyAttributeValue(element, attribute.rawValue as CFString, &value)
+        guard result == .success else {
+            return nil
+        }
+        return value as? String
+    }
+
+    private func intAttribute(named attribute: AXAttribute, from element: AXUIElement) -> Int? {
+        var value: CFTypeRef?
+        let result = AXUIElementCopyAttributeValue(element, attribute.rawValue as CFString, &value)
+        guard result == .success else {
+            return nil
+        }
+
+        if let number = value as? NSNumber {
+            return number.intValue
+        }
+        return nil
+    }
+
+    private func copyArrayAttribute(_ attribute: AXAttribute, from element: AXUIElement) throws -> [AXUIElement]? {
+        var value: CFTypeRef?
+        let result = AXUIElementCopyAttributeValue(element, attribute.rawValue as CFString, &value)
+        guard result == .success else {
+            throw AccessibilityError.attributeFailure("\(attribute.rawValue): \(result.rawValue)")
+        }
+        return value as? [AXUIElement]
+    }
+
+    private func windowInfo(for windowID: Int) -> (layer: Int, isOnScreen: Bool)? {
+        guard
+            let infoList = CGWindowListCopyWindowInfo([.optionIncludingWindow], CGWindowID(windowID)) as? [[String: Any]],
+            let info = infoList.first
+        else {
+            return nil
+        }
+
+        let layer = (info[kCGWindowLayer as String] as? NSNumber)?.intValue ?? 0
+        let isOnScreen = (info[kCGWindowIsOnscreen as String] as? NSNumber)?.boolValue ?? true
+        return (layer: layer, isOnScreen: isOnScreen)
+    }
 }
 
 private enum AXAttribute: String {
     case focusedWindow = "AXFocusedWindow"
+    case windows = "AXWindows"
     case position = "AXPosition"
     case size = "AXSize"
+    case title = "AXTitle"
+    case role = "AXRole"
+    case subrole = "AXSubrole"
+    case windowNumber = "AXWindowNumber"
 }

@@ -4,6 +4,7 @@ public enum ConfigError: Error, Sendable, LocalizedError {
     case unsupportedSchemaVersion(Int)
     case invalidOpacity(Double)
     case invalidAnimationDuration(Int)
+    case invalidAnimationDelay(Int)
     case invalidColorHex(String)
     case invalidRegex(String)
     case unreadableConfig(URL, String)
@@ -13,9 +14,11 @@ public enum ConfigError: Error, Sendable, LocalizedError {
         case let .unsupportedSchemaVersion(version):
             "Unsupported schema version: \(version)"
         case let .invalidOpacity(value):
-            "Overlay opacity must be between 0.0 and 0.9, got \(value)"
+            "Overlay opacity must be between 0.0 and 1.0, got \(value)"
         case let .invalidAnimationDuration(value):
             "Animation duration must be between 0 and 500 ms, got \(value)"
+        case let .invalidAnimationDelay(value):
+            "Animation delay must be between 0 and 3000 ms, got \(value)"
         case let .invalidColorHex(value):
             "Color hex must be #RRGGBB or #RRGGBBAA, got \(value)"
         case let .invalidRegex(pattern):
@@ -79,4 +82,3 @@ public enum YabaiBridgeError: Error, Sendable, LocalizedError {
         }
     }
 }
-

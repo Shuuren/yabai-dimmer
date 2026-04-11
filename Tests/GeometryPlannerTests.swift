@@ -10,10 +10,17 @@ final class GeometryPlannerTests: XCTestCase {
         ]
         let focused = FocusedWindowSnapshot(pid: 1, bundleID: "com.example.app", appName: "Example", frame: CGRect(x: 1500, y: 100, width: 600, height: 400))
 
-        let plans = GeometryPlanner.makePlans(displays: displays, focusedWindow: focused, style: .defaultStyle, hideAll: false)
+        let plans = GeometryPlanner.makePlans(
+            displays: displays,
+            focusedWindow: focused,
+            style: .defaultStyle,
+            hideAll: false,
+            focusMode: .frontWindowOnly,
+            displayBehavior: .dimOtherDisplays
+        )
 
-        XCTAssertNil(plans[0].cutout)
-        XCTAssertEqual(plans[1].cutout, focused.frame)
+        XCTAssertEqual(plans[0].cutouts, [])
+        XCTAssertEqual(plans[1].cutouts, [focused.frame])
     }
 
     func testDisplayLocalRectFlipsTopLeftCoordinatesIntoOverlaySpace() {
@@ -45,8 +52,45 @@ final class GeometryPlannerTests: XCTestCase {
             DisplaySnapshot(identifier: "1", frame: CGRect(x: 0, y: 0, width: 1440, height: 900), visibleFrame: CGRect(x: 0, y: 0, width: 1440, height: 860))
         ]
 
-        let plans = GeometryPlanner.makePlans(displays: displays, focusedWindow: nil, style: .defaultStyle, hideAll: true)
+        let plans = GeometryPlanner.makePlans(
+            displays: displays,
+            focusedWindow: nil,
+            style: .defaultStyle,
+            hideAll: true,
+            focusMode: .frontWindowOnly,
+            displayBehavior: .dimOtherDisplays
+        )
         XCTAssertEqual(plans.count, 1)
         XCTAssertTrue(plans[0].hidden)
+    }
+
+    func testAllFrontWindowsCanHighlightAcrossDisplays() {
+        let displays = [
+            DisplaySnapshot(identifier: "1", frame: CGRect(x: 0, y: 0, width: 1440, height: 900), visibleFrame: CGRect(x: 0, y: 0, width: 1440, height: 860)),
+            DisplaySnapshot(identifier: "2", frame: CGRect(x: 1440, y: 0, width: 1440, height: 900), visibleFrame: CGRect(x: 1440, y: 0, width: 1440, height: 860))
+        ]
+        let appWindows = [
+            WindowSnapshot(frame: CGRect(x: 120, y: 100, width: 500, height: 400)),
+            WindowSnapshot(frame: CGRect(x: 1600, y: 140, width: 600, height: 500))
+        ]
+        let focused = FocusedWindowSnapshot(
+            pid: 1,
+            bundleID: "com.example.app",
+            appName: "Example",
+            frame: appWindows[0].frame,
+            appWindows: appWindows
+        )
+
+        let plans = GeometryPlanner.makePlans(
+            displays: displays,
+            focusedWindow: focused,
+            style: .defaultStyle,
+            hideAll: false,
+            focusMode: .allFrontWindowsOfActiveApp,
+            displayBehavior: .highlightOtherDisplays
+        )
+
+        XCTAssertEqual(plans[0].cutouts, [appWindows[0].frame])
+        XCTAssertEqual(plans[1].cutouts, [appWindows[1].frame])
     }
 }

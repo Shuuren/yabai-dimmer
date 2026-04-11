@@ -1,10 +1,10 @@
 # YabaiDimmer
 
-`YabaiDimmer` is a macOS menu bar app that dims everything except the focused window using display overlays and Accessibility-driven focus tracking, with optional `yabai` hint integration.
+`YabaiDimmer` is a macOS accessory app that dims everything except the focused window using display overlays and Accessibility-driven focus tracking, with optional `yabai` hint integration.
 
 ## Targets
 
-- `YabaiDimmer`: AppKit menu bar app
+- `YabaiDimmer`: AppKit accessory app with a settings window
 - `ydimmerctl`: CLI bridge for `yabai` signals and local control
 - `YabaiDimmerCore`: shared models and services
 - `YabaiDimmerTests`: unit tests
@@ -25,4 +25,3 @@ xcodebuild -project YabaiDimmer.xcodeproj -scheme YabaiDimmer -configuration Deb
 - Logs: `~/Library/Logs/YabaiDimmer/`
 
 See [setup](docs/setup.md), [yabai integration](docs/yabai-integration.md), and [troubleshooting](docs/troubleshooting.md).
-

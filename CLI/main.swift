@@ -16,9 +16,17 @@ do {
         try post(message: YabaiBridgeMessage(action: .enable))
     case "disable":
         try post(message: YabaiBridgeMessage(action: .disable))
+    case "toggle":
+        try post(message: YabaiBridgeMessage(action: .toggle))
     case "pause":
         let seconds = parsePauseSeconds(arguments: Array(arguments.dropFirst()))
         try post(message: YabaiBridgeMessage(action: .pause, seconds: seconds))
+    case "show-settings":
+        try post(message: YabaiBridgeMessage(action: .showSettings))
+    case "increase-intensity":
+        try post(message: YabaiBridgeMessage(action: .increaseIntensity))
+    case "decrease-intensity":
+        try post(message: YabaiBridgeMessage(action: .decreaseIntensity))
     case "signal":
         let payload = try parseSignal(arguments: Array(arguments.dropFirst()))
         try post(message: payload)

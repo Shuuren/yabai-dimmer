@@ -1,10 +1,17 @@
 import Foundation
+import Carbon.HIToolbox
 
 public struct AppConfig: Codable, Equatable, Sendable {
     public static let supportedSchemaVersion = 1
 
     public enum FocusMode: String, Codable, Sendable {
         case frontWindowOnly
+        case allFrontWindowsOfActiveApp
+    }
+
+    public enum DisplayBehavior: String, Codable, Sendable {
+        case dimOtherDisplays
+        case highlightOtherDisplays
     }
 
     public struct Suppressions: Codable, Equatable, Sendable {
@@ -33,6 +40,50 @@ public struct AppConfig: Codable, Equatable, Sendable {
         }
     }
 
+    public struct General: Codable, Equatable, Sendable {
+        public var showMenuBarIcon: Bool
+        public var launchAtLogin: Bool
+
+        public init(showMenuBarIcon: Bool = false, launchAtLogin: Bool = false) {
+            self.showMenuBarIcon = showMenuBarIcon
+            self.launchAtLogin = launchAtLogin
+        }
+    }
+
+    public struct Shortcuts: Codable, Equatable, Sendable {
+        public var enabled: Bool
+        public var toggle: ShortcutDescriptor?
+        public var increaseIntensity: ShortcutDescriptor?
+        public var decreaseIntensity: ShortcutDescriptor?
+
+        public init(
+            enabled: Bool = true,
+            toggle: ShortcutDescriptor? = .toggleDefault,
+            increaseIntensity: ShortcutDescriptor? = .increaseDefault,
+            decreaseIntensity: ShortcutDescriptor? = .decreaseDefault
+        ) {
+            self.enabled = enabled
+            self.toggle = toggle
+            self.increaseIntensity = increaseIntensity
+            self.decreaseIntensity = decreaseIntensity
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case enabled
+            case toggle
+            case increaseIntensity
+            case decreaseIntensity
+        }
+
+        public init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            enabled = try container.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
+            toggle = try container.decodeIfPresent(ShortcutDescriptor.self, forKey: .toggle) ?? .toggleDefault
+            increaseIntensity = try container.decodeIfPresent(ShortcutDescriptor.self, forKey: .increaseIntensity) ?? .increaseDefault
+            decreaseIntensity = try container.decodeIfPresent(ShortcutDescriptor.self, forKey: .decreaseIntensity) ?? .decreaseDefault
+        }
+    }
+
     public struct Logging: Codable, Equatable, Sendable {
         public var level: LoggingLevel
         public var mirrorToFile: Bool
@@ -46,9 +97,12 @@ public struct AppConfig: Codable, Equatable, Sendable {
     public var schemaVersion: Int
     public var enabled: Bool
     public var focusMode: FocusMode
+    public var displayBehavior: DisplayBehavior
     public var overlayStyle: OverlayStyle
     public var suppressions: Suppressions
     public var integration: Integration
+    public var general: General
+    public var shortcuts: Shortcuts
     public var ignoreRules: [IgnoreRule]
     public var logging: Logging
 
@@ -56,23 +110,58 @@ public struct AppConfig: Codable, Equatable, Sendable {
         schemaVersion: Int = AppConfig.supportedSchemaVersion,
         enabled: Bool = true,
         focusMode: FocusMode = .frontWindowOnly,
+        displayBehavior: DisplayBehavior = .dimOtherDisplays,
         overlayStyle: OverlayStyle = .defaultStyle,
         suppressions: Suppressions = .init(),
         integration: Integration = .init(),
+        general: General = .init(),
+        shortcuts: Shortcuts = .init(),
         ignoreRules: [IgnoreRule] = [.init(type: .bundleId, pattern: "com.apple.finder")],
         logging: Logging = .init()
     ) {
         self.schemaVersion = schemaVersion
         self.enabled = enabled
         self.focusMode = focusMode
+        self.displayBehavior = displayBehavior
         self.overlayStyle = overlayStyle
         self.suppressions = suppressions
         self.integration = integration
+        self.general = general
+        self.shortcuts = shortcuts
         self.ignoreRules = ignoreRules
         self.logging = logging
     }
 
     public static let `default` = AppConfig()
+
+    private enum CodingKeys: String, CodingKey {
+        case schemaVersion
+        case enabled
+        case focusMode
+        case displayBehavior
+        case overlayStyle
+        case suppressions
+        case integration
+        case general
+        case shortcuts
+        case ignoreRules
+        case logging
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        schemaVersion = try container.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? Self.supportedSchemaVersion
+        enabled = try container.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
+        focusMode = try container.decodeIfPresent(FocusMode.self, forKey: .focusMode) ?? .frontWindowOnly
+        displayBehavior = try container.decodeIfPresent(DisplayBehavior.self, forKey: .displayBehavior) ?? .dimOtherDisplays
+        overlayStyle = try container.decodeIfPresent(OverlayStyle.self, forKey: .overlayStyle) ?? .defaultStyle
+        suppressions = try container.decodeIfPresent(Suppressions.self, forKey: .suppressions) ?? .init()
+        integration = try container.decodeIfPresent(Integration.self, forKey: .integration) ?? .init()
+        general = try container.decodeIfPresent(General.self, forKey: .general) ?? .init()
+        shortcuts = try container.decodeIfPresent(Shortcuts.self, forKey: .shortcuts) ?? .init()
+        ignoreRules = try container.decodeIfPresent([IgnoreRule].self, forKey: .ignoreRules) ?? [.init(type: .bundleId, pattern: "com.apple.finder")]
+        logging = try container.decodeIfPresent(Logging.self, forKey: .logging) ?? .init()
+    }
 
     public func validated() throws -> AppConfig {
         guard schemaVersion == Self.supportedSchemaVersion else {
@@ -103,6 +192,7 @@ public struct OverlayStyle: Codable, Equatable, Sendable {
     public var dimColorHex: String
     public var opacity: Double
     public var animationDurationMs: Int
+    public var animationDelayMs: Int
     public var cutoutCornerRadius: Double
     public var cutoutInset: Double
     public var featherRadius: Double
@@ -111,6 +201,7 @@ public struct OverlayStyle: Codable, Equatable, Sendable {
         dimColorHex: String = "#000000",
         opacity: Double = 0.18,
         animationDurationMs: Int = 120,
+        animationDelayMs: Int = 0,
         cutoutCornerRadius: Double = 12,
         cutoutInset: Double = 0,
         featherRadius: Double = 8
@@ -118,6 +209,7 @@ public struct OverlayStyle: Codable, Equatable, Sendable {
         self.dimColorHex = dimColorHex
         self.opacity = opacity
         self.animationDurationMs = animationDurationMs
+        self.animationDelayMs = animationDelayMs
         self.cutoutCornerRadius = cutoutCornerRadius
         self.cutoutInset = cutoutInset
         self.featherRadius = featherRadius
@@ -125,8 +217,29 @@ public struct OverlayStyle: Codable, Equatable, Sendable {
 
     public static let defaultStyle = OverlayStyle()
 
+    private enum CodingKeys: String, CodingKey {
+        case dimColorHex
+        case opacity
+        case animationDurationMs
+        case animationDelayMs
+        case cutoutCornerRadius
+        case cutoutInset
+        case featherRadius
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        dimColorHex = try container.decodeIfPresent(String.self, forKey: .dimColorHex) ?? "#000000"
+        opacity = try container.decodeIfPresent(Double.self, forKey: .opacity) ?? 0.18
+        animationDurationMs = try container.decodeIfPresent(Int.self, forKey: .animationDurationMs) ?? 120
+        animationDelayMs = try container.decodeIfPresent(Int.self, forKey: .animationDelayMs) ?? 0
+        cutoutCornerRadius = try container.decodeIfPresent(Double.self, forKey: .cutoutCornerRadius) ?? 12
+        cutoutInset = try container.decodeIfPresent(Double.self, forKey: .cutoutInset) ?? 0
+        featherRadius = try container.decodeIfPresent(Double.self, forKey: .featherRadius) ?? 8
+    }
+
     public func validate() throws {
-        guard (0.0...0.9).contains(opacity) else {
+        guard (0.0...1.0).contains(opacity) else {
             throw ConfigError.invalidOpacity(opacity)
         }
 
@@ -134,10 +247,37 @@ public struct OverlayStyle: Codable, Equatable, Sendable {
             throw ConfigError.invalidAnimationDuration(animationDurationMs)
         }
 
+        guard (0...3000).contains(animationDelayMs) else {
+            throw ConfigError.invalidAnimationDelay(animationDelayMs)
+        }
+
         guard dimColorHex.hasPrefix("#"), dimColorHex.count == 7 || dimColorHex.count == 9 else {
             throw ConfigError.invalidColorHex(dimColorHex)
         }
     }
+}
+
+public struct ShortcutDescriptor: Codable, Equatable, Hashable, Sendable {
+    public var keyCode: UInt32
+    public var carbonModifiers: UInt32
+
+    public init(keyCode: UInt32, carbonModifiers: UInt32) {
+        self.keyCode = keyCode
+        self.carbonModifiers = carbonModifiers
+    }
+
+    public static let toggleDefault = ShortcutDescriptor(
+        keyCode: UInt32(kVK_ANSI_H),
+        carbonModifiers: UInt32(cmdKey | optionKey | controlKey | shiftKey)
+    )
+    public static let increaseDefault = ShortcutDescriptor(
+        keyCode: UInt32(kVK_ANSI_Equal),
+        carbonModifiers: UInt32(cmdKey | optionKey | controlKey | shiftKey)
+    )
+    public static let decreaseDefault = ShortcutDescriptor(
+        keyCode: UInt32(kVK_ANSI_Minus),
+        carbonModifiers: UInt32(cmdKey | optionKey | controlKey | shiftKey)
+    )
 }
 
 public struct IgnoreRule: Codable, Hashable, Sendable {
@@ -173,4 +313,3 @@ public struct IgnoreRule: Codable, Hashable, Sendable {
         }
     }
 }
-

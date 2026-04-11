@@ -1,12 +1,64 @@
 import CoreGraphics
 import Foundation
 
+public struct WindowSnapshot: Codable, Equatable, Sendable {
+    public var id: Int?
+    public var frame: CGRect
+    public var title: String?
+    public var role: String?
+    public var subrole: String?
+    public var layer: Int?
+    public var isOnScreen: Bool
+
+    public init(
+        id: Int? = nil,
+        frame: CGRect,
+        title: String? = nil,
+        role: String? = nil,
+        subrole: String? = nil,
+        layer: Int? = nil,
+        isOnScreen: Bool = true
+    ) {
+        self.id = id
+        self.frame = frame
+        self.title = title
+        self.role = role
+        self.subrole = subrole
+        self.layer = layer
+        self.isOnScreen = isOnScreen
+    }
+
+    public var area: CGFloat {
+        frame.width * frame.height
+    }
+
+    public var isLikelyAuxiliary: Bool {
+        let normalizedSubrole = subrole?.lowercased() ?? ""
+        let normalizedTitle = title?.lowercased() ?? ""
+        if let layer, layer != 0 {
+            return true
+        }
+        if normalizedSubrole.contains("floating") || normalizedSubrole.contains("dialog") || normalizedSubrole.contains("system") {
+            return true
+        }
+        if normalizedTitle.contains("picture in picture") || normalizedTitle == "pip" {
+            return true
+        }
+        return false
+    }
+}
+
 public struct FocusedWindowSnapshot: Codable, Equatable, Sendable {
     public var id: Int?
     public var pid: Int32
     public var bundleID: String
     public var appName: String
     public var frame: CGRect
+    public var title: String?
+    public var role: String?
+    public var subrole: String?
+    public var layer: Int?
+    public var appWindows: [WindowSnapshot]
     public var timestamp: Date
 
     public init(
@@ -15,6 +67,11 @@ public struct FocusedWindowSnapshot: Codable, Equatable, Sendable {
         bundleID: String,
         appName: String,
         frame: CGRect,
+        title: String? = nil,
+        role: String? = nil,
+        subrole: String? = nil,
+        layer: Int? = nil,
+        appWindows: [WindowSnapshot] = [],
         timestamp: Date = Date()
     ) {
         self.id = id
@@ -22,7 +79,23 @@ public struct FocusedWindowSnapshot: Codable, Equatable, Sendable {
         self.bundleID = bundleID
         self.appName = appName
         self.frame = frame
+        self.title = title
+        self.role = role
+        self.subrole = subrole
+        self.layer = layer
+        self.appWindows = appWindows
         self.timestamp = timestamp
+    }
+
+    public var primaryWindow: WindowSnapshot {
+        WindowSnapshot(
+            id: id,
+            frame: frame,
+            title: title,
+            role: role,
+            subrole: subrole,
+            layer: layer
+        )
     }
 }
 
@@ -64,12 +137,12 @@ public enum YabaiHintEvent: String, Codable, CaseIterable, Sendable {
 
 public struct OverlayPlan: Equatable, Sendable {
     public var display: DisplaySnapshot
-    public var cutout: CGRect?
+    public var cutouts: [CGRect]
     public var hidden: Bool
 
-    public init(display: DisplaySnapshot, cutout: CGRect?, hidden: Bool) {
+    public init(display: DisplaySnapshot, cutouts: [CGRect], hidden: Bool) {
         self.display = display
-        self.cutout = cutout
+        self.cutouts = cutouts
         self.hidden = hidden
     }
 }
@@ -92,4 +165,3 @@ public struct StateEvaluation: Equatable, Sendable {
         self.reasons = reasons
     }
 }
-

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-APP_PATH="${1:-$HOME/Applications/YabaiDimmer.app}"
+APP_PATH="${1:-/Applications/YabaiDimmer.app}"
 EXECUTABLE="$APP_PATH/Contents/MacOS/YabaiDimmer"
 PLIST_PATH="$HOME/Library/LaunchAgents/com.renshuuuu.yabaidimmer.plist"
 
@@ -34,4 +34,3 @@ PLIST
 launchctl unload "$PLIST_PATH" >/dev/null 2>&1 || true
 launchctl load "$PLIST_PATH"
 echo "Installed LaunchAgent at $PLIST_PATH"
-

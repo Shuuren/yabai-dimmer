@@ -3,6 +3,12 @@ import Foundation
 
 @MainActor
 public final class DimmerCoordinator {
+    public enum ShortcutKind: String, CaseIterable, Sendable {
+        case toggle
+        case increaseIntensity
+        case decreaseIntensity
+    }
+
     public struct SettingsState: Equatable, Sendable {
         public var enabled: Bool
         public var accessibilityGranted: Bool
@@ -10,12 +16,22 @@ public final class DimmerCoordinator {
         public var logPath: String
         public var stateDescription: String
         public var opacity: Double
+        public var dimColorHex: String
+        public var showMenuBarIcon: Bool
+        public var launchAtLogin: Bool
+        public var focusMode: AppConfig.FocusMode
+        public var displayBehavior: AppConfig.DisplayBehavior
+        public var animationDelayMs: Int
+        public var animationDurationMs: Int
         public var focusedAppName: String?
         public var focusedBundleID: String?
         public var ignoreRules: [IgnoreRule]
+        public var shortcutsEnabled: Bool
+        public var shortcuts: AppConfig.Shortcuts
     }
 
     public var onSettingsStateChange: ((SettingsState) -> Void)?
+    public var onShowSettingsRequested: (() -> Void)?
 
     private let configService: ConfigService
     private let diagnostics: DiagnosticsService
@@ -23,6 +39,9 @@ public final class DimmerCoordinator {
     private let accessibilityService: AccessibilityService
     private let yabaiHintService: YabaiHintService
     private let modifierKeyMonitor: ModifierKeyMonitor
+    private let catalogService: ApplicationCatalogService
+    private let loginItemService: LoginItemService
+    private let hotKeyService: HotKeyService
     private let log: AppLogger
 
     private var pauseUntil: Date?
@@ -31,6 +50,9 @@ public final class DimmerCoordinator {
     private var focusedWindow: FocusedWindowSnapshot?
     private var lastYabaiHintAt: Date?
     private var hasRequestedAccessibilityPromptThisLaunch = false
+    private var focusStabilizationWorkItem: DispatchWorkItem?
+    private var showOverlayWorkItem: DispatchWorkItem?
+    private var overlayVisible = false
 
     public init() {
         let diagnostics = DiagnosticsService()
@@ -40,6 +62,9 @@ public final class DimmerCoordinator {
         self.accessibilityService = AccessibilityService()
         self.yabaiHintService = YabaiHintService()
         self.modifierKeyMonitor = ModifierKeyMonitor()
+        self.catalogService = ApplicationCatalogService()
+        self.loginItemService = LoginItemService()
+        self.hotKeyService = HotKeyService()
         self.log = AppLogger.make(category: "lifecycle", router: .shared)
     }
 
@@ -55,6 +80,7 @@ public final class DimmerCoordinator {
         }
 
         configService.onConfigChange = { [weak self] _ in
+            self?.syncServicesFromConfig()
             self?.reevaluate(source: "config_change", animated: false)
         }
         accessibilityService.onPermissionChange = { [weak self] granted in
@@ -63,8 +89,7 @@ public final class DimmerCoordinator {
             self.reevaluate(source: "permission_change", animated: false)
         }
         accessibilityService.onFocusedWindowChange = { [weak self] snapshot in
-            self?.focusedWindow = snapshot
-            self?.reevaluate(source: "focused_window", animated: true)
+            self?.handleFocusedWindowCandidate(snapshot)
         }
         yabaiHintService.onMessage = { [weak self] message in
             self?.handle(message: message)
@@ -73,9 +98,20 @@ public final class DimmerCoordinator {
             self?.isFnKeyHeld = isPressed
             self?.reevaluate(source: "fn_key", animated: true)
         }
+        hotKeyService.onAction = { [weak self] action in
+            switch action {
+            case .toggle:
+                self?.toggleEnabled()
+            case .increaseIntensity:
+                self?.adjustDimOpacity(delta: 0.2)
+            case .decreaseIntensity:
+                self?.adjustDimOpacity(delta: -0.2)
+            }
+        }
 
         Task {
             await configService.start()
+            syncServicesFromConfig()
             accessibilityService.start()
             yabaiHintService.start()
             modifierKeyMonitor.start()
@@ -90,15 +126,9 @@ public final class DimmerCoordinator {
     }
 
     public func settingsState() -> SettingsState {
+        let config = configService.currentConfig
         let stateDescription: String
-        switch StateEvaluator.evaluate(
-            config: configService.currentConfig,
-            isAccessibilityTrusted: accessibilityService.isTrusted,
-            focusedWindow: focusedWindow,
-            pauseUntil: pauseUntil,
-            isFnKeyHeld: isFnKeyHeld,
-            isSpaceTransitionSuppressed: isSpaceTransitionSuppressed
-        ).state {
+        switch currentEvaluation().state {
         case .disabled:
             stateDescription = "Disabled"
         case let .suppressed(reasons):
@@ -108,28 +138,112 @@ public final class DimmerCoordinator {
         }
 
         return SettingsState(
-            enabled: configService.currentConfig.enabled,
+            enabled: config.enabled,
             accessibilityGranted: accessibilityService.isTrusted,
             configPath: FileLocations.configFile.path,
             logPath: FileLocations.logsDirectory.path,
             stateDescription: stateDescription,
-            opacity: configService.currentConfig.overlayStyle.opacity,
+            opacity: config.overlayStyle.opacity,
+            dimColorHex: config.overlayStyle.dimColorHex,
+            showMenuBarIcon: config.general.showMenuBarIcon,
+            launchAtLogin: loginItemService.isEnabled,
+            focusMode: config.focusMode,
+            displayBehavior: config.displayBehavior,
+            animationDelayMs: config.overlayStyle.animationDelayMs,
+            animationDurationMs: config.overlayStyle.animationDurationMs,
             focusedAppName: focusedWindow?.appName,
             focusedBundleID: focusedWindow?.bundleID,
-            ignoreRules: configService.currentConfig.ignoreRules
+            ignoreRules: config.ignoreRules,
+            shortcutsEnabled: config.shortcuts.enabled,
+            shortcuts: config.shortcuts
         )
     }
 
+    public func runningApplications() -> [AppCatalogEntry] {
+        catalogService.runningApplications()
+    }
+
+    public func installedApplications() -> [AppCatalogEntry] {
+        catalogService.installedApplications()
+    }
+
     public func setEnabled(_ enabled: Bool) {
-        var config = configService.currentConfig
-        config.enabled = enabled
-        save(config: config)
+        updateConfig { $0.enabled = enabled }
+    }
+
+    public func toggleEnabled() {
+        setEnabled(!configService.currentConfig.enabled)
     }
 
     public func setDimOpacity(_ opacity: Double) {
-        var config = configService.currentConfig
-        config.overlayStyle.opacity = min(max(opacity, 0.0), 0.9)
-        save(config: config)
+        updateConfig { $0.overlayStyle.opacity = min(max(opacity, 0.0), 1.0) }
+    }
+
+    public func adjustDimOpacity(delta: Double) {
+        let current = configService.currentConfig.overlayStyle.opacity
+        setDimOpacity(current + delta)
+    }
+
+    public func setDimColorHex(_ hex: String) {
+        let trimmed = hex.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        updateConfig { $0.overlayStyle.dimColorHex = trimmed }
+    }
+
+    public func setAnimationDelayMs(_ value: Int) {
+        updateConfig { $0.overlayStyle.animationDelayMs = min(max(value, 0), 3000) }
+    }
+
+    public func setShowMenuBarIcon(_ enabled: Bool) {
+        updateConfig { $0.general.showMenuBarIcon = enabled }
+    }
+
+    public func setLaunchAtLogin(_ enabled: Bool) {
+        switch loginItemService.setEnabled(enabled) {
+        case let .success(actualValue):
+            updateConfig { $0.general.launchAtLogin = actualValue }
+        case let .failure(error):
+            log.error("Unable to update launch at login", metadata: ["error": error.localizedDescription])
+            onSettingsStateChange?(settingsState())
+        }
+    }
+
+    public func setFocusMode(_ focusMode: AppConfig.FocusMode) {
+        updateConfig { $0.focusMode = focusMode }
+    }
+
+    public func setDisplayBehavior(_ behavior: AppConfig.DisplayBehavior) {
+        updateConfig { $0.displayBehavior = behavior }
+    }
+
+    public func setShortcutsEnabled(_ enabled: Bool) {
+        updateConfig { $0.shortcuts.enabled = enabled }
+    }
+
+    public func setShortcut(_ descriptor: ShortcutDescriptor, for kind: ShortcutKind) {
+        updateConfig { config in
+            switch kind {
+            case .toggle:
+                config.shortcuts.toggle = descriptor
+            case .increaseIntensity:
+                config.shortcuts.increaseIntensity = descriptor
+            case .decreaseIntensity:
+                config.shortcuts.decreaseIntensity = descriptor
+            }
+        }
+    }
+
+    public func clearShortcut(for kind: ShortcutKind) {
+        updateConfig { config in
+            switch kind {
+            case .toggle:
+                config.shortcuts.toggle = nil
+            case .increaseIntensity:
+                config.shortcuts.increaseIntensity = nil
+            case .decreaseIntensity:
+                config.shortcuts.decreaseIntensity = nil
+            }
+        }
     }
 
     public func addIgnoredBundleID(_ bundleID: String) {
@@ -143,6 +257,10 @@ public final class DimmerCoordinator {
         save(config: config)
     }
 
+    public func addIgnoredApp(_ entry: AppCatalogEntry) {
+        addIgnoredBundleID(entry.bundleID)
+    }
+
     public func addFocusedAppToIgnoreList() {
         guard let bundleID = focusedWindow?.bundleID, bundleID != "unknown.bundle" else {
             return
@@ -151,9 +269,9 @@ public final class DimmerCoordinator {
     }
 
     public func removeIgnoreRule(_ rule: IgnoreRule) {
-        var config = configService.currentConfig
-        config.ignoreRules.removeAll { $0 == rule }
-        save(config: config)
+        updateConfig { config in
+            config.ignoreRules.removeAll { $0 == rule }
+        }
     }
 
     public func pauseForFiveMinutes() {
@@ -164,6 +282,7 @@ public final class DimmerCoordinator {
     public func reloadConfig() {
         do {
             try configService.reloadFromDisk()
+            syncServicesFromConfig()
             reevaluate(source: "manual_reload", animated: false)
         } catch {
             log.error("Manual config reload failed", metadata: ["error": error.localizedDescription])
@@ -194,6 +313,34 @@ public final class DimmerCoordinator {
         }
     }
 
+    private func updateConfig(_ mutation: (inout AppConfig) -> Void) {
+        var config = configService.currentConfig
+        mutation(&config)
+        save(config: config)
+    }
+
+    private func handleFocusedWindowCandidate(_ snapshot: FocusedWindowSnapshot?) {
+        focusStabilizationWorkItem?.cancel()
+        let delay = stabilizationDelay(for: snapshot)
+        let workItem = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.focusedWindow = snapshot
+            self.reevaluate(source: "focused_window", animated: true)
+        }
+        focusStabilizationWorkItem = workItem
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: workItem)
+    }
+
+    private func stabilizationDelay(for snapshot: FocusedWindowSnapshot?) -> TimeInterval {
+        guard let snapshot else {
+            return 0.12
+        }
+        if snapshot.primaryWindow.isLikelyAuxiliary {
+            return 0.12
+        }
+        return 0.03
+    }
+
     private func handle(message: YabaiBridgeMessage) {
         lastYabaiHintAt = message.sentAt
 
@@ -206,9 +353,17 @@ public final class DimmerCoordinator {
             setEnabled(true)
         case .disable:
             setEnabled(false)
+        case .toggle:
+            toggleEnabled()
         case .pause:
             pauseUntil = Date().addingTimeInterval(TimeInterval(message.seconds ?? 300))
             reevaluate(source: "pause_signal", animated: true)
+        case .showSettings:
+            onShowSettingsRequested?()
+        case .increaseIntensity:
+            adjustDimOpacity(delta: 0.2)
+        case .decreaseIntensity:
+            adjustDimOpacity(delta: -0.2)
         case .signal:
             if let event = message.event {
                 handle(hintEvent: event)
@@ -239,9 +394,15 @@ public final class DimmerCoordinator {
             let data = try config.prettyJSONData()
             try data.write(to: FileLocations.configFile, options: .atomic)
             try configService.reloadFromDisk()
+            syncServicesFromConfig()
         } catch {
             log.error("Unable to persist updated config", metadata: ["error": error.localizedDescription])
         }
+    }
+
+    private func syncServicesFromConfig() {
+        let config = configService.currentConfig
+        hotKeyService.configure(enabled: config.shortcuts.enabled, shortcuts: config.shortcuts)
     }
 
     private func requestAccessibilityPromptIfNeeded(source: String) {
@@ -267,28 +428,53 @@ public final class DimmerCoordinator {
         NSWorkspace.shared.open(url)
     }
 
-    private func reevaluate(source: String, animated: Bool) {
-        let config = configService.currentConfig
-        let displays = NSScreen.screens.compactMap(\.displaySnapshot)
-        let evaluation = StateEvaluator.evaluate(
-            config: config,
+    private func currentEvaluation() -> StateEvaluation {
+        StateEvaluator.evaluate(
+            config: configService.currentConfig,
             isAccessibilityTrusted: accessibilityService.isTrusted,
             focusedWindow: focusedWindow,
             pauseUntil: pauseUntil,
             isFnKeyHeld: isFnKeyHeld,
             isSpaceTransitionSuppressed: isSpaceTransitionSuppressed
         )
+    }
+
+    private func reevaluate(source: String, animated: Bool) {
+        let config = configService.currentConfig
+        let displays = NSScreen.screens.compactMap(\.displaySnapshot)
+        let evaluation = currentEvaluation()
 
         if evaluation.shouldHideOverlays {
+            showOverlayWorkItem?.cancel()
             overlayService.hideAll(animated: animated)
+            overlayVisible = false
         } else {
             let plans = GeometryPlanner.makePlans(
                 displays: displays,
                 focusedWindow: evaluation.dimAllDisplays ? nil : focusedWindow,
                 style: config.overlayStyle,
-                hideAll: false
+                hideAll: false,
+                focusMode: config.focusMode,
+                displayBehavior: config.displayBehavior
             )
-            overlayService.apply(plans: plans, style: config.overlayStyle, animated: animated)
+
+            let applyPlans = { [weak self] in
+                guard let self else { return }
+                self.overlayService.apply(plans: plans, style: config.overlayStyle, animated: animated)
+                self.overlayVisible = true
+            }
+
+            showOverlayWorkItem?.cancel()
+            if !overlayVisible && config.overlayStyle.animationDelayMs > 0 {
+                let workItem = DispatchWorkItem(block: applyPlans)
+                showOverlayWorkItem = workItem
+                DispatchQueue.main.asyncAfter(
+                    deadline: .now() + .milliseconds(config.overlayStyle.animationDelayMs),
+                    execute: workItem
+                )
+            } else {
+                applyPlans()
+            }
         }
 
         let stateDescription: String

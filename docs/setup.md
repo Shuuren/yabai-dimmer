@@ -10,7 +10,7 @@ xcodebuild -project YabaiDimmer.xcodeproj -scheme YabaiDimmer -configuration Deb
 
 ## Run
 
-Launch the built `YabaiDimmer.app`. The app runs as a menu bar item named `YD`.
+Launch the built `YabaiDimmer.app`. The app opens its settings window on launch and continues running as an accessory app after you close the window.
 
 ## Accessibility
 
@@ -28,6 +28,5 @@ Launch the built `YabaiDimmer.app`. The app runs as a menu bar item named `YD`.
 Install the LaunchAgent after placing the app bundle somewhere stable:
 
 ```bash
-./Scripts/install-launch-agent.sh ~/Applications/YabaiDimmer.app
+./Scripts/install-launch-agent.sh /Applications/YabaiDimmer.app
 ```
-
