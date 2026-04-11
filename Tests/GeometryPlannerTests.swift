@@ -16,6 +16,30 @@ final class GeometryPlannerTests: XCTestCase {
         XCTAssertEqual(plans[1].cutout, focused.frame)
     }
 
+    func testDisplayLocalRectFlipsTopLeftCoordinatesIntoOverlaySpace() {
+        let display = CGRect(x: 0, y: 0, width: 1440, height: 900)
+        let globalFrame = CGRect(x: 260, y: 420, width: 420, height: 320)
+
+        let localRect = GeometryPlanner.displayLocalRect(for: globalFrame, in: display)
+
+        XCTAssertEqual(localRect.origin.x, 260)
+        XCTAssertEqual(localRect.origin.y, 160)
+        XCTAssertEqual(localRect.width, 420)
+        XCTAssertEqual(localRect.height, 320)
+    }
+
+    func testDisplayLocalVisibleRectPreservesVisibleFrameCoordinates() {
+        let display = CGRect(x: 0, y: 0, width: 1440, height: 900)
+        let visible = CGRect(x: 0, y: 0, width: 1440, height: 869)
+
+        let localRect = GeometryPlanner.displayLocalVisibleRect(for: visible, in: display)
+
+        XCTAssertEqual(localRect.origin.x, 0)
+        XCTAssertEqual(localRect.origin.y, 0)
+        XCTAssertEqual(localRect.width, 1440)
+        XCTAssertEqual(localRect.height, 869)
+    }
+
     func testHideAllProducesHiddenPlans() {
         let displays = [
             DisplaySnapshot(identifier: "1", frame: CGRect(x: 0, y: 0, width: 1440, height: 900), visibleFrame: CGRect(x: 0, y: 0, width: 1440, height: 860))
@@ -26,4 +50,3 @@ final class GeometryPlannerTests: XCTestCase {
         XCTAssertTrue(plans[0].hidden)
     }
 }
-

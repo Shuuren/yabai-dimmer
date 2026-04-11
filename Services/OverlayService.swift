@@ -98,6 +98,7 @@ final class OverlayPanel: NSPanel {
         overlayView.frame = CGRect(origin: .zero, size: plan.display.frame.size)
         overlayView.overlayStyle = style
         overlayView.displayFrame = plan.display.frame
+        overlayView.visibleFrame = plan.display.visibleFrame
         overlayView.cutout = plan.cutout
 
         if plan.hidden {
@@ -141,6 +142,10 @@ final class OverlayView: NSView {
         didSet { needsDisplay = true }
     }
 
+    var visibleFrame: CGRect = .zero {
+        didSet { needsDisplay = true }
+    }
+
     var cutout: CGRect? {
         didSet { needsDisplay = true }
     }
@@ -152,21 +157,22 @@ final class OverlayView: NSView {
             return
         }
 
-        let boundsPath = NSBezierPath(rect: bounds)
+        let dimRect = GeometryPlanner.displayLocalVisibleRect(for: visibleFrame, in: displayFrame)
+        let boundsPath = NSBezierPath(rect: dimRect)
         if let cutout {
-            let localRect = CGRect(
-                x: cutout.origin.x - displayFrame.origin.x,
-                y: cutout.origin.y - displayFrame.origin.y,
-                width: cutout.size.width,
-                height: cutout.size.height
-            )
-            let rounded = NSBezierPath(
-                roundedRect: localRect,
-                xRadius: overlayStyle.cutoutCornerRadius,
-                yRadius: overlayStyle.cutoutCornerRadius
-            )
-            boundsPath.append(rounded)
-            boundsPath.windingRule = .evenOdd
+            let localRect = GeometryPlanner
+                .displayLocalRect(for: cutout, in: displayFrame)
+                .intersection(dimRect)
+
+            if !localRect.isNull, !localRect.isEmpty {
+                let rounded = NSBezierPath(
+                    roundedRect: localRect,
+                    xRadius: overlayStyle.cutoutCornerRadius,
+                    yRadius: overlayStyle.cutoutCornerRadius
+                )
+                boundsPath.append(rounded)
+                boundsPath.windingRule = .evenOdd
+            }
         }
 
         color.setFill()
