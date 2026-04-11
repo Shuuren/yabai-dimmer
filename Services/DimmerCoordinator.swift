@@ -26,6 +26,7 @@ public final class DimmerCoordinator {
     private var isSpaceTransitionSuppressed = false
     private var focusedWindow: FocusedWindowSnapshot?
     private var lastYabaiHintAt: Date?
+    private var hasRequestedAccessibilityPromptThisLaunch = false
 
     public init() {
         let diagnostics = DiagnosticsService()
@@ -80,6 +81,7 @@ public final class DimmerCoordinator {
                 usingYabaiHints: configService.currentConfig.integration.useYabaiHints
             )
             self.reevaluate(source: "startup", animated: false)
+            self.requestAccessibilityPromptIfNeeded(source: "startup")
         }
     }
 
@@ -131,7 +133,11 @@ public final class DimmerCoordinator {
     }
 
     public func requestAccessibilityPrompt() {
-        _ = accessibilityService.requestPermissionPrompt()
+        let granted = accessibilityService.requestPermissionPrompt()
+        hasRequestedAccessibilityPromptThisLaunch = true
+        if !granted {
+            openAccessibilitySettings()
+        }
         reevaluate(source: "permission_prompt", animated: false)
     }
 
@@ -198,6 +204,29 @@ public final class DimmerCoordinator {
         } catch {
             log.error("Unable to persist updated config", metadata: ["error": error.localizedDescription])
         }
+    }
+
+    private func requestAccessibilityPromptIfNeeded(source: String) {
+        guard configService.currentConfig.integration.useAccessibility else { return }
+        guard !accessibilityService.isTrusted else { return }
+        guard !hasRequestedAccessibilityPromptThisLaunch else { return }
+
+        hasRequestedAccessibilityPromptThisLaunch = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
+            guard let self else { return }
+            let granted = self.accessibilityService.requestPermissionPrompt()
+            if !granted {
+                self.openAccessibilitySettings()
+            }
+            self.reevaluate(source: "\(source)_prompted", animated: false)
+        }
+    }
+
+    private func openAccessibilitySettings() {
+        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") else {
+            return
+        }
+        NSWorkspace.shared.open(url)
     }
 
     private func reevaluate(source: String, animated: Bool) {
