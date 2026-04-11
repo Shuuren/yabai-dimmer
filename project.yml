@@ -6,7 +6,6 @@ settings:
     SWIFT_VERSION: 6.0
     SWIFT_STRICT_CONCURRENCY: complete
     MACOSX_DEPLOYMENT_TARGET: 14.0
-    DEVELOPMENT_TEAM: ""
 targets:
   YabaiDimmerCore:
     type: framework
@@ -30,7 +29,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.renshuuuu.yabaidimmer
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: YabaiDimmer
-        INFOPLIST_KEY_LSUIElement: YES
+        INFOPLIST_KEY_LSUIElement: NO
   ydimmerctl:
     type: tool
     platform: macOS

@@ -3,15 +3,16 @@ import Foundation
 
 @MainActor
 public final class DimmerCoordinator {
-    public struct MenuState: Equatable, Sendable {
+    public struct SettingsState: Equatable, Sendable {
         public var enabled: Bool
         public var accessibilityGranted: Bool
         public var configPath: String
         public var logPath: String
         public var stateDescription: String
+        public var opacity: Double
     }
 
-    public var onMenuStateChange: ((MenuState) -> Void)?
+    public var onSettingsStateChange: ((SettingsState) -> Void)?
 
     private let configService: ConfigService
     private let diagnostics: DiagnosticsService
@@ -85,7 +86,7 @@ public final class DimmerCoordinator {
         }
     }
 
-    public func menuState() -> MenuState {
+    public func settingsState() -> SettingsState {
         let stateDescription: String
         switch StateEvaluator.evaluate(
             config: configService.currentConfig,
@@ -103,18 +104,25 @@ public final class DimmerCoordinator {
             stateDescription = "Active"
         }
 
-        return MenuState(
+        return SettingsState(
             enabled: configService.currentConfig.enabled,
             accessibilityGranted: accessibilityService.isTrusted,
             configPath: FileLocations.configFile.path,
             logPath: FileLocations.logsDirectory.path,
-            stateDescription: stateDescription
+            stateDescription: stateDescription,
+            opacity: configService.currentConfig.overlayStyle.opacity
         )
     }
 
     public func setEnabled(_ enabled: Bool) {
         var config = configService.currentConfig
         config.enabled = enabled
+        save(config: config)
+    }
+
+    public func setDimOpacity(_ opacity: Double) {
+        var config = configService.currentConfig
+        config.overlayStyle.opacity = min(max(opacity, 0.0), 0.9)
         save(config: config)
     }
 
@@ -279,7 +287,7 @@ public final class DimmerCoordinator {
             )
         }
 
-        onMenuStateChange?(menuState())
+        onSettingsStateChange?(settingsState())
         log.trace("Reevaluated dimmer state", metadata: [
             "source": source,
             "state": stateDescription,

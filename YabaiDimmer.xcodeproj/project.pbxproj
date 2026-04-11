@@ -20,9 +20,9 @@
 		64C892E3F94409B8A08AFA8D /* GeometryPlanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C90BEE41275055AE4EF204A /* GeometryPlanner.swift */; };
 		65F5E08A044ED38DE32D53BB /* YabaiDimmerCore.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 9C99B38F07AF836E2B258769 /* YabaiDimmerCore.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		68CED944E1926BB0512CA39B /* ModifierKeyMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = B62D56434B4B4EB7F5E446C2 /* ModifierKeyMonitor.swift */; };
+		6B6B0FEA4EABD2C5F66668F2 /* SettingsWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DCEF8CF1B5FBB6942104633 /* SettingsWindowController.swift */; };
 		7B1D4B8C1098F2E26FA1AF25 /* YabaiDimmerCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 9C99B38F07AF836E2B258769 /* YabaiDimmerCore.framework */; };
 		83741E1A1028B34A9882E9C8 /* Errors.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3BF3D8C096B32F58456138B /* Errors.swift */; };
-		865F24B0962B669021A79365 /* MenuBarController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D1B088E3C695DB81981734A /* MenuBarController.swift */; };
 		921B6D6F5C8CBBE47A5CBEF8 /* YabaiDimmerCore.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 9C99B38F07AF836E2B258769 /* YabaiDimmerCore.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		9BA036B17DB97CC8212FB6D7 /* DiagnosticsWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37482A429C41ED3FD630DEF2 /* DiagnosticsWindowController.swift */; };
 		9F338137BF9D24D35FE76FDA /* StateEvaluatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B64418E2B1E61404FFDD536 /* StateEvaluatorTests.swift */; };
@@ -101,7 +101,7 @@
 		3DB9F2326109186D8D5CFF85 /* YabaiHintService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YabaiHintService.swift; sourceTree = "<group>"; };
 		49679921C783ECF5432A0D44 /* AppConfigTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppConfigTests.swift; sourceTree = "<group>"; };
 		49DEB4FD25A91074AB3192C4 /* ydimmerctl */ = {isa = PBXFileReference; includeInIndex = 0; path = ydimmerctl; sourceTree = BUILT_PRODUCTS_DIR; };
-		4D1B088E3C695DB81981734A /* MenuBarController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarController.swift; sourceTree = "<group>"; };
+		4DCEF8CF1B5FBB6942104633 /* SettingsWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsWindowController.swift; sourceTree = "<group>"; };
 		4E35BE16253CB6C938039B56 /* YabaiBridgeMessageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YabaiBridgeMessageTests.swift; sourceTree = "<group>"; };
 		5C90BEE41275055AE4EF204A /* GeometryPlanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeometryPlanner.swift; sourceTree = "<group>"; };
 		5E2553E4B8C54D1773570B07 /* DimmerCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DimmerCoordinator.swift; sourceTree = "<group>"; };
@@ -186,7 +186,7 @@
 				08EFB988074632F8CA12ADD9 /* AppDelegate.swift */,
 				37482A429C41ED3FD630DEF2 /* DiagnosticsWindowController.swift */,
 				9787E1DB5717937A92FAD164 /* main.swift */,
-				4D1B088E3C695DB81981734A /* MenuBarController.swift */,
+				4DCEF8CF1B5FBB6942104633 /* SettingsWindowController.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -325,18 +325,6 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
-					3E0E9942BA209606048A6B65 = {
-						DevelopmentTeam = "";
-					};
-					7C5BD01DC464876F51BC395A = {
-						DevelopmentTeam = "";
-					};
-					A4EBED7BA926F69EB4DDD083 = {
-						DevelopmentTeam = "";
-					};
-					DCD5CBA7826409724040E0BC = {
-						DevelopmentTeam = "";
-					};
 				};
 			};
 			buildConfigurationList = E5912ED2B43D55C179139083 /* Build configuration list for PBXProject "YabaiDimmer" */;
@@ -368,7 +356,7 @@
 			files = (
 				A3FD5860A499FED6ACE9D498 /* AppDelegate.swift in Sources */,
 				9BA036B17DB97CC8212FB6D7 /* DiagnosticsWindowController.swift in Sources */,
-				865F24B0962B669021A79365 /* MenuBarController.swift in Sources */,
+				6B6B0FEA4EABD2C5F66668F2 /* SettingsWindowController.swift in Sources */,
 				DFC943EED3BE54323AD7564B /* main.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -473,7 +461,6 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = dwarf;
-				DEVELOPMENT_TEAM = "";
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
@@ -533,7 +520,7 @@
 				COMBINE_HIDPI_IMAGES = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = YabaiDimmer;
-				INFOPLIST_KEY_LSUIElement = YES;
+				INFOPLIST_KEY_LSUIElement = NO;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -550,7 +537,7 @@
 				COMBINE_HIDPI_IMAGES = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = YabaiDimmer;
-				INFOPLIST_KEY_LSUIElement = YES;
+				INFOPLIST_KEY_LSUIElement = NO;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -625,7 +612,6 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
-				DEVELOPMENT_TEAM = "";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
