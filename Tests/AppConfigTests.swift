@@ -18,5 +18,11 @@ final class AppConfigTests: XCTestCase {
         XCTAssertTrue(rule.matches(bundleID: "com.apple.finder"))
         XCTAssertFalse(rule.matches(bundleID: "org.mozilla.firefox"))
     }
-}
 
+    func testBundleIDIgnoreRuleMatchesExactly() throws {
+        let rule = IgnoreRule(type: .bundleId, pattern: "com.apple.finder")
+        try rule.validate()
+        XCTAssertTrue(rule.matches(bundleID: "com.apple.finder"))
+        XCTAssertFalse(rule.matches(bundleID: "com.apple.Terminal"))
+    }
+}

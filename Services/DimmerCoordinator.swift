@@ -10,6 +10,9 @@ public final class DimmerCoordinator {
         public var logPath: String
         public var stateDescription: String
         public var opacity: Double
+        public var focusedAppName: String?
+        public var focusedBundleID: String?
+        public var ignoreRules: [IgnoreRule]
     }
 
     public var onSettingsStateChange: ((SettingsState) -> Void)?
@@ -110,7 +113,10 @@ public final class DimmerCoordinator {
             configPath: FileLocations.configFile.path,
             logPath: FileLocations.logsDirectory.path,
             stateDescription: stateDescription,
-            opacity: configService.currentConfig.overlayStyle.opacity
+            opacity: configService.currentConfig.overlayStyle.opacity,
+            focusedAppName: focusedWindow?.appName,
+            focusedBundleID: focusedWindow?.bundleID,
+            ignoreRules: configService.currentConfig.ignoreRules
         )
     }
 
@@ -123,6 +129,30 @@ public final class DimmerCoordinator {
     public func setDimOpacity(_ opacity: Double) {
         var config = configService.currentConfig
         config.overlayStyle.opacity = min(max(opacity, 0.0), 0.9)
+        save(config: config)
+    }
+
+    public func addIgnoredBundleID(_ bundleID: String) {
+        let trimmed = bundleID.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+
+        var config = configService.currentConfig
+        let rule = IgnoreRule(type: .bundleId, pattern: trimmed)
+        guard !config.ignoreRules.contains(rule) else { return }
+        config.ignoreRules.append(rule)
+        save(config: config)
+    }
+
+    public func addFocusedAppToIgnoreList() {
+        guard let bundleID = focusedWindow?.bundleID, bundleID != "unknown.bundle" else {
+            return
+        }
+        addIgnoredBundleID(bundleID)
+    }
+
+    public func removeIgnoreRule(_ rule: IgnoreRule) {
+        var config = configService.currentConfig
+        config.ignoreRules.removeAll { $0 == rule }
         save(config: config)
     }
 
