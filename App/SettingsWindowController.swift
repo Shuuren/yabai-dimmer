@@ -8,6 +8,7 @@ final class SettingsWindowController: NSWindowController {
         case general
         case advanced
         case displays
+        case apps
         case shortcuts
 
         var title: String {
@@ -15,7 +16,18 @@ final class SettingsWindowController: NSWindowController {
             case .general: return "General"
             case .advanced: return "Advanced"
             case .displays: return "Displays"
+            case .apps: return "App Exceptions"
             case .shortcuts: return "Shortcuts"
+            }
+        }
+
+        var symbolName: String {
+            switch self {
+            case .general: return "gearshape.fill"
+            case .advanced: return "slider.horizontal.3"
+            case .displays: return "display"
+            case .apps: return "app.badge"
+            case .shortcuts: return "keyboard"
             }
         }
     }
@@ -30,6 +42,9 @@ final class SettingsWindowController: NSWindowController {
     private let grantAccessButton = NSButton(title: "Grant Accessibility", target: nil, action: nil)
     private let tabControl = NSSegmentedControl(labels: Tab.allCases.map(\.title), trackingMode: .selectOne, target: nil, action: nil)
     private let tabContainer = NSView()
+    private let pageTitleLabel = NSTextField(labelWithString: "General")
+    private var sidebarButtons: [Tab: NSButton] = [:]
+    private var selectedTab: Tab = .general
 
     private let enableCheckbox = NSButton(checkboxWithTitle: "Enable dimming", target: nil, action: nil)
     private let dimSlider = NSSlider(value: 0.2, minValue: 0.1, maxValue: 1.0, target: nil, action: nil)
@@ -67,7 +82,7 @@ final class SettingsWindowController: NSWindowController {
         self.rulesWindowController = AppRulesWindowController(coordinator: coordinator)
 
         let window = SettingsWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 700, height: 560),
+            contentRect: NSRect(x: 0, y: 0, width: 880, height: 620),
             styleMask: [.titled, .closable, .miniaturizable],
             backing: .buffered,
             defer: false
@@ -90,6 +105,21 @@ final class SettingsWindowController: NSWindowController {
         showWindow(nil)
         window?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    func presentAccessibilityGuide() {
+        showSettingsWindow()
+        let alert = NSAlert()
+        alert.messageText = "Allow YabaiDimmer in Accessibility"
+        alert.informativeText = "If macOS keeps showing Accessibility as disabled, remove the stale YabaiDimmer entry from the Accessibility list, drag the app below into the list, then turn it on."
+        alert.accessoryView = PermissionDragGuideView(appURL: Bundle.main.bundleURL)
+        alert.addButton(withTitle: "Done")
+        alert.addButton(withTitle: "Open Accessibility Settings")
+
+        let response = alert.runModal()
+        if response == .alertSecondButtonReturn {
+            openAccessibilitySettings()
+        }
     }
 
     func update(state: DimmerCoordinator.SettingsState) {
@@ -145,8 +175,9 @@ final class SettingsWindowController: NSWindowController {
         let contentView = NSView(frame: window.contentRect(forFrameRect: window.frame))
         window.contentView = contentView
 
-        let titleLabel = NSTextField(labelWithString: "YabaiDimmer Settings")
-        titleLabel.font = .systemFont(ofSize: 24, weight: .semibold)
+        let appTitleLabel = NSTextField(labelWithString: "YabaiDimmer")
+        appTitleLabel.font = .systemFont(ofSize: 20, weight: .semibold)
+        appTitleLabel.textColor = .labelColor
         stateLabel.font = .systemFont(ofSize: 13, weight: .medium)
         accessibilityLabel.textColor = .secondaryLabelColor
 
@@ -154,11 +185,8 @@ final class SettingsWindowController: NSWindowController {
         grantAccessButton.target = self
         grantAccessButton.action = #selector(requestAccessibility)
 
-        tabControl.selectedSegment = 0
-        tabControl.target = self
-        tabControl.action = #selector(changeTab)
-
         tabContainer.translatesAutoresizingMaskIntoConstraints = false
+        pageTitleLabel.font = .systemFont(ofSize: 24, weight: .semibold)
 
         let diagnosticsButton = makeButton(title: "Show Diagnostics", action: #selector(showDiagnostics))
         let reloadButton = makeButton(title: "Reload Config", action: #selector(reloadConfig))
@@ -170,34 +198,72 @@ final class SettingsWindowController: NSWindowController {
         footer.spacing = 10
         footer.alignment = .centerY
 
-        let stack = NSStackView(views: [
-            titleLabel,
+        let sidebarButtons = Tab.allCases.map(makeSidebarButton(for:))
+        let sidebarStack = NSStackView(views: [
+            appTitleLabel,
+            separator()
+        ] + sidebarButtons)
+        sidebarStack.orientation = .vertical
+        sidebarStack.spacing = 8
+        sidebarStack.alignment = .leading
+        sidebarStack.translatesAutoresizingMaskIntoConstraints = false
+
+        let sidebar = NSVisualEffectView()
+        sidebar.material = .sidebar
+        sidebar.blendingMode = .behindWindow
+        sidebar.state = .active
+        sidebar.translatesAutoresizingMaskIntoConstraints = false
+        sidebar.addSubview(sidebarStack)
+
+        let contentStack = NSStackView(views: [
+            pageTitleLabel,
             stateLabel,
             accessibilityLabel,
             grantAccessButton,
-            tabControl,
             tabContainer,
             footer
         ])
-        stack.orientation = .vertical
-        stack.spacing = 16
-        stack.alignment = .leading
-        stack.translatesAutoresizingMaskIntoConstraints = false
+        contentStack.orientation = .vertical
+        contentStack.spacing = 14
+        contentStack.alignment = .leading
+        contentStack.translatesAutoresizingMaskIntoConstraints = false
 
-        contentView.addSubview(stack)
+        let contentPanel = NSView()
+        contentPanel.translatesAutoresizingMaskIntoConstraints = false
+        contentPanel.addSubview(contentStack)
+
+        let split = NSSplitView()
+        split.isVertical = true
+        split.dividerStyle = .thin
+        split.translatesAutoresizingMaskIntoConstraints = false
+        split.addArrangedSubview(sidebar)
+        split.addArrangedSubview(contentPanel)
+
+        contentView.addSubview(split)
         NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 24),
-            stack.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -24),
-            stack.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 24),
-            stack.bottomAnchor.constraint(lessThanOrEqualTo: contentView.bottomAnchor, constant: -24),
-            tabContainer.widthAnchor.constraint(equalTo: stack.widthAnchor),
-            tabContainer.heightAnchor.constraint(greaterThanOrEqualToConstant: 320),
-            grantAccessButton.leadingAnchor.constraint(equalTo: stack.leadingAnchor)
+            split.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
+            split.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
+            split.topAnchor.constraint(equalTo: contentView.topAnchor),
+            split.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
+
+            sidebar.widthAnchor.constraint(equalToConstant: 230),
+            sidebarStack.leadingAnchor.constraint(equalTo: sidebar.leadingAnchor, constant: 18),
+            sidebarStack.trailingAnchor.constraint(equalTo: sidebar.trailingAnchor, constant: -18),
+            sidebarStack.topAnchor.constraint(equalTo: sidebar.topAnchor, constant: 26),
+
+            contentStack.leadingAnchor.constraint(equalTo: contentPanel.leadingAnchor, constant: 28),
+            contentStack.trailingAnchor.constraint(equalTo: contentPanel.trailingAnchor, constant: -28),
+            contentStack.topAnchor.constraint(equalTo: contentPanel.topAnchor, constant: 26),
+            contentStack.bottomAnchor.constraint(lessThanOrEqualTo: contentPanel.bottomAnchor, constant: -24),
+            tabContainer.widthAnchor.constraint(equalTo: contentStack.widthAnchor),
+            tabContainer.heightAnchor.constraint(greaterThanOrEqualToConstant: 360),
+            grantAccessButton.leadingAnchor.constraint(equalTo: contentStack.leadingAnchor)
         ])
 
         buildGeneralTab()
         buildAdvancedTab()
         buildDisplaysTab()
+        buildAppsTab()
         buildShortcutsTab()
         showTab(.general)
     }
@@ -265,14 +331,6 @@ final class SettingsWindowController: NSWindowController {
         delayValueButton.target = self
         delayValueButton.action = #selector(editDelayValue)
 
-        rulesButton.bezelStyle = .rounded
-        rulesButton.target = self
-        rulesButton.action = #selector(openRules)
-
-        ignoreFocusedButton.bezelStyle = .rounded
-        ignoreFocusedButton.target = self
-        ignoreFocusedButton.action = #selector(ignoreFocusedApp)
-
         let colorRow = NSStackView(views: [colorWell, colorHexField, colorRGBLabel])
         colorRow.orientation = .horizontal
         colorRow.spacing = 10
@@ -291,10 +349,7 @@ final class SettingsWindowController: NSWindowController {
             colorRow,
             NSTextField(labelWithString: "Animation: Ease Out"),
             delayRow,
-            delaySlider,
-            separator(),
-            rulesButton,
-            ignoreFocusedButton
+            delaySlider
         ])
         stack.orientation = .vertical
         stack.spacing = 12
@@ -313,6 +368,39 @@ final class SettingsWindowController: NSWindowController {
         stack.alignment = .leading
 
         addTabView(stack, for: .displays)
+    }
+
+    private func buildAppsTab() {
+        rulesButton.title = "Manage App Exceptions..."
+        rulesButton.bezelStyle = .rounded
+        rulesButton.controlSize = .large
+        rulesButton.target = self
+        rulesButton.action = #selector(openRules)
+
+        ignoreFocusedButton.bezelStyle = .rounded
+        ignoreFocusedButton.target = self
+        ignoreFocusedButton.action = #selector(ignoreFocusedApp)
+
+        let appGroup = groupedSection(views: [
+            settingsRow(
+                title: "Choose application",
+                detail: "Pick a .app bundle from Applications; YabaiDimmer reads its bundle ID.",
+                control: rulesButton
+            ),
+            separator(),
+            settingsRow(
+                title: "Current focused app",
+                detail: "Quickly add the active app when its main window is focused.",
+                control: ignoreFocusedButton
+            )
+        ])
+
+        let stack = NSStackView(views: [appGroup])
+        stack.orientation = .vertical
+        stack.spacing = 16
+        stack.alignment = .leading
+
+        addTabView(stack, for: .apps)
     }
 
     private func buildShortcutsTab() {
@@ -368,6 +456,11 @@ final class SettingsWindowController: NSWindowController {
     }
 
     private func showTab(_ tab: Tab) {
+        selectedTab = tab
+        pageTitleLabel.stringValue = tab.title
+        for (buttonTab, button) in sidebarButtons {
+            button.state = buttonTab == tab ? .on : .off
+        }
         tabContainer.subviews.forEach { $0.removeFromSuperview() }
         guard let tabView = tabViews[tab] else { return }
         tabContainer.addSubview(tabView)
@@ -377,6 +470,21 @@ final class SettingsWindowController: NSWindowController {
             tabView.topAnchor.constraint(equalTo: tabContainer.topAnchor),
             tabView.bottomAnchor.constraint(lessThanOrEqualTo: tabContainer.bottomAnchor)
         ])
+    }
+
+    private func makeSidebarButton(for tab: Tab) -> NSButton {
+        let button = NSButton(title: tab.title, target: self, action: #selector(selectSidebarTab(_:)))
+        button.bezelStyle = .rounded
+        button.setButtonType(.pushOnPushOff)
+        button.image = NSImage(systemSymbolName: tab.symbolName, accessibilityDescription: tab.title)
+        button.imagePosition = .imageLeading
+        button.alignment = .left
+        button.tag = tab.rawValue
+        button.translatesAutoresizingMaskIntoConstraints = false
+        button.widthAnchor.constraint(equalToConstant: 190).isActive = true
+        button.heightAnchor.constraint(greaterThanOrEqualToConstant: 36).isActive = true
+        sidebarButtons[tab] = button
+        return button
     }
 
     private func configureRadioButton(_ button: NSButton, action: Selector) {
@@ -401,6 +509,62 @@ final class SettingsWindowController: NSWindowController {
         let button = NSButton(title: title, target: self, action: action)
         button.bezelStyle = .rounded
         return button
+    }
+
+    private func groupedSection(views: [NSView]) -> NSBox {
+        let box = NSBox()
+        box.boxType = .custom
+        box.cornerRadius = 12
+        box.borderWidth = 1
+        box.borderColor = .separatorColor
+        box.fillColor = NSColor.controlBackgroundColor.withAlphaComponent(0.62)
+        box.contentViewMargins = NSSize(width: 0, height: 0)
+
+        let stack = NSStackView(views: views)
+        stack.orientation = .vertical
+        stack.spacing = 0
+        stack.alignment = .leading
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        box.contentView = stack
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: box.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: box.trailingAnchor),
+            stack.topAnchor.constraint(equalTo: box.topAnchor),
+            stack.bottomAnchor.constraint(equalTo: box.bottomAnchor)
+        ])
+        return box
+    }
+
+    private func settingsRow(title: String, detail: String, control: NSView) -> NSView {
+        let titleLabel = NSTextField(labelWithString: title)
+        titleLabel.font = .systemFont(ofSize: 14, weight: .medium)
+
+        let detailLabel = NSTextField(labelWithString: detail)
+        detailLabel.textColor = .secondaryLabelColor
+        detailLabel.font = .systemFont(ofSize: 12)
+        detailLabel.maximumNumberOfLines = 0
+
+        let labels = NSStackView(views: [titleLabel, detailLabel])
+        labels.orientation = .vertical
+        labels.spacing = 3
+        labels.alignment = .leading
+
+        let row = NSStackView(views: [labels, NSView(), control])
+        row.orientation = .horizontal
+        row.alignment = .centerY
+        row.spacing = 16
+        row.translatesAutoresizingMaskIntoConstraints = false
+
+        let container = NSView()
+        container.addSubview(row)
+        NSLayoutConstraint.activate([
+            row.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 18),
+            row.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -18),
+            row.topAnchor.constraint(equalTo: container.topAnchor, constant: 12),
+            row.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -12),
+            container.heightAnchor.constraint(greaterThanOrEqualToConstant: 62)
+        ])
+        return container
     }
 
     private func separator() -> NSBox {
@@ -486,6 +650,11 @@ final class SettingsWindowController: NSWindowController {
 
     @objc private func changeTab() {
         let tab = Tab(rawValue: tabControl.selectedSegment) ?? .general
+        showTab(tab)
+    }
+
+    @objc private func selectSidebarTab(_ sender: NSButton) {
+        let tab = Tab(rawValue: sender.tag) ?? .general
         showTab(tab)
     }
 
@@ -624,6 +793,19 @@ final class SettingsWindowController: NSWindowController {
         }
     }
 
+    private func openAccessibilitySettings() {
+        let urls = [
+            "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility",
+            "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility"
+        ]
+        for urlString in urls {
+            guard let url = URL(string: urlString) else { continue }
+            if NSWorkspace.shared.open(url) {
+                return
+            }
+        }
+    }
+
     private func presentShortcutRecorder(for kind: DimmerCoordinator.ShortcutKind) {
         shortcutRecorderWindowController.present(from: window) { [weak self] descriptor in
             guard let self, let descriptor else { return }
@@ -676,6 +858,147 @@ private final class SettingsWindow: NSWindow {
             return true
         }
         return super.performKeyEquivalent(with: event)
+    }
+}
+
+private final class PermissionDragGuideView: NSView {
+    init(appURL: URL) {
+        super.init(frame: NSRect(x: 0, y: 0, width: 440, height: 92))
+        translatesAutoresizingMaskIntoConstraints = false
+
+        let hint = NSTextField(labelWithString: "Drag this app into the Accessibility list if YabaiDimmer is missing after you remove the stale entry.")
+        hint.font = .systemFont(ofSize: 12, weight: .regular)
+        hint.textColor = .secondaryLabelColor
+        hint.maximumNumberOfLines = 2
+        hint.lineBreakMode = .byWordWrapping
+        hint.translatesAutoresizingMaskIntoConstraints = false
+
+        let dragView = AppBundleDragView(appURL: appURL)
+        dragView.translatesAutoresizingMaskIntoConstraints = false
+
+        addSubview(hint)
+        addSubview(dragView)
+
+        NSLayoutConstraint.activate([
+            widthAnchor.constraint(equalToConstant: 440),
+            heightAnchor.constraint(equalToConstant: 92),
+
+            hint.leadingAnchor.constraint(equalTo: leadingAnchor),
+            hint.trailingAnchor.constraint(equalTo: trailingAnchor),
+            hint.topAnchor.constraint(equalTo: topAnchor),
+
+            dragView.leadingAnchor.constraint(equalTo: leadingAnchor),
+            dragView.trailingAnchor.constraint(equalTo: trailingAnchor),
+            dragView.topAnchor.constraint(equalTo: hint.bottomAnchor, constant: 10),
+            dragView.heightAnchor.constraint(equalToConstant: 44)
+        ])
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        nil
+    }
+}
+
+private final class AppBundleDragView: NSView, NSPasteboardItemDataProvider, NSDraggingSource {
+    private let appURL: URL
+    private let rowView = NSView()
+
+    init(appURL: URL) {
+        self.appURL = appURL
+        super.init(frame: .zero)
+        setup()
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        nil
+    }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
+        true
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        let pasteboardItem = NSPasteboardItem()
+        pasteboardItem.setDataProvider(self, forTypes: [.fileURL])
+
+        let draggingItem = NSDraggingItem(pasteboardWriter: pasteboardItem)
+        draggingItem.setDraggingFrame(rowView.frame, contents: draggingImage())
+
+        let session = beginDraggingSession(with: [draggingItem], event: event, source: self)
+        session.animatesToStartingPositionsOnCancelOrFail = true
+    }
+
+    func pasteboard(_ pasteboard: NSPasteboard?, item: NSPasteboardItem, provideDataForType type: NSPasteboard.PasteboardType) {
+        guard type == .fileURL else { return }
+        item.setData(appURL.dataRepresentation, forType: .fileURL)
+    }
+
+    func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
+        .copy
+    }
+
+    private func setup() {
+        wantsLayer = true
+
+        rowView.translatesAutoresizingMaskIntoConstraints = false
+        rowView.wantsLayer = true
+        rowView.layer?.cornerRadius = 8
+        rowView.layer?.borderWidth = 1
+        rowView.layer?.borderColor = NSColor.separatorColor.withAlphaComponent(0.3).cgColor
+        rowView.layer?.backgroundColor = NSColor.controlBackgroundColor.withAlphaComponent(0.78).cgColor
+        addSubview(rowView)
+
+        let icon = NSWorkspace.shared.icon(forFile: appURL.path)
+        icon.size = NSSize(width: 26, height: 26)
+        let iconView = NSImageView(image: icon)
+        iconView.translatesAutoresizingMaskIntoConstraints = false
+        iconView.imageScaling = .scaleProportionallyUpOrDown
+        rowView.addSubview(iconView)
+
+        let title = NSTextField(labelWithString: appURL.deletingPathExtension().lastPathComponent)
+        title.font = .systemFont(ofSize: 14, weight: .semibold)
+        title.translatesAutoresizingMaskIntoConstraints = false
+        rowView.addSubview(title)
+
+        let subtitle = NSTextField(labelWithString: appURL.path)
+        subtitle.font = .systemFont(ofSize: 11, weight: .regular)
+        subtitle.textColor = .secondaryLabelColor
+        subtitle.lineBreakMode = .byTruncatingMiddle
+        subtitle.translatesAutoresizingMaskIntoConstraints = false
+        rowView.addSubview(subtitle)
+
+        NSLayoutConstraint.activate([
+            rowView.leadingAnchor.constraint(equalTo: leadingAnchor),
+            rowView.trailingAnchor.constraint(equalTo: trailingAnchor),
+            rowView.topAnchor.constraint(equalTo: topAnchor),
+            rowView.bottomAnchor.constraint(equalTo: bottomAnchor),
+
+            iconView.leadingAnchor.constraint(equalTo: rowView.leadingAnchor, constant: 10),
+            iconView.centerYAnchor.constraint(equalTo: rowView.centerYAnchor),
+            iconView.widthAnchor.constraint(equalToConstant: 26),
+            iconView.heightAnchor.constraint(equalToConstant: 26),
+
+            title.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: 10),
+            title.trailingAnchor.constraint(equalTo: rowView.trailingAnchor, constant: -12),
+            title.topAnchor.constraint(equalTo: rowView.topAnchor, constant: 7),
+
+            subtitle.leadingAnchor.constraint(equalTo: title.leadingAnchor),
+            subtitle.trailingAnchor.constraint(equalTo: title.trailingAnchor),
+            subtitle.topAnchor.constraint(equalTo: title.bottomAnchor, constant: 1)
+        ])
+    }
+
+    private func draggingImage() -> NSImage {
+        layoutSubtreeIfNeeded()
+        let image = NSImage(size: rowView.bounds.size)
+        guard let representation = rowView.bitmapImageRepForCachingDisplay(in: rowView.bounds) else {
+            return NSWorkspace.shared.icon(forFile: appURL.path)
+        }
+        rowView.cacheDisplay(in: rowView.bounds, to: representation)
+        image.addRepresentation(representation)
+        return image
     }
 }
 

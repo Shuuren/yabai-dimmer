@@ -8,6 +8,7 @@ public enum BridgeAction: String, Codable, Sendable {
     case toggle
     case pause
     case showSettings = "show-settings"
+    case requestAccessibility = "request-accessibility"
     case increaseIntensity = "increase-intensity"
     case decreaseIntensity = "decrease-intensity"
     case signal

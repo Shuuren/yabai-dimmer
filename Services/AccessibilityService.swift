@@ -110,9 +110,26 @@ public final class AccessibilityService {
             throw AccessibilityError.missingFocusedWindow
         }
 
-        let focusedWindow = try windowSnapshot(from: windowElement)
-        let appWindows = try visibleApplicationWindows(from: appElement)
-        let preferredWindow = selectPreferredWindow(focusedWindow: focusedWindow, appWindows: appWindows)
+        let axFocusedWindow = try windowSnapshot(from: windowElement)
+        let axWindows = windowsIncludingFocusedWindow(
+            axFocusedWindow,
+            appWindows: try visibleApplicationWindows(from: appElement)
+        )
+        let appWindows = WindowServerGeometryResolver.applyWindowServerFrames(
+            to: axWindows,
+            pid: app.processIdentifier,
+            windowServerWindows: windowServerWindows(for: app.processIdentifier)
+        )
+        guard !appWindows.isEmpty else {
+            throw AccessibilityError.missingFocusedWindow
+        }
+        guard let focusedWindow = WindowServerGeometryResolver.bestMatchingWindow(
+            for: axFocusedWindow,
+            in: appWindows
+        ) else {
+            throw AccessibilityError.missingFocusedWindow
+        }
+        let preferredWindow = FocusedWindowSelector.select(focusedWindow: focusedWindow, appWindows: appWindows)
         return FocusedWindowSnapshot(
             id: preferredWindow.id,
             pid: app.processIdentifier,
@@ -123,7 +140,8 @@ public final class AccessibilityService {
             role: preferredWindow.role,
             subrole: preferredWindow.subrole,
             layer: preferredWindow.layer,
-            appWindows: appWindows
+            appWindows: appWindows,
+            zOrderIndex: preferredWindow.zOrderIndex
         )
     }
 
@@ -246,19 +264,25 @@ public final class AccessibilityService {
         }
     }
 
-    private func selectPreferredWindow(
-        focusedWindow: WindowSnapshot,
+    private func windowsIncludingFocusedWindow(
+        _ focusedWindow: WindowSnapshot,
         appWindows: [WindowSnapshot]
-    ) -> WindowSnapshot {
-        guard focusedWindow.isLikelyAuxiliary else {
-            return focusedWindow
+    ) -> [WindowSnapshot] {
+        guard focusedWindow.isOnScreen, !focusedWindow.frame.isEmpty, !focusedWindow.frame.isNull else {
+            return appWindows
         }
 
-        if let replacement = appWindows.first(where: { !$0.isLikelyAuxiliary }) {
-            return replacement
+        let alreadyIncluded = appWindows.contains { $0.representsSameWindow(as: focusedWindow) }
+        guard !alreadyIncluded else {
+            return appWindows
         }
 
-        return focusedWindow
+        return ([focusedWindow] + appWindows).sorted { lhs, rhs in
+            if lhs.area == rhs.area {
+                return lhs.frame.minY < rhs.frame.minY
+            }
+            return lhs.area > rhs.area
+        }
     }
 
     private func pointAttribute(_ attribute: AXAttribute, from element: AXUIElement) throws -> CGPoint {
@@ -325,6 +349,38 @@ public final class AccessibilityService {
         let layer = (info[kCGWindowLayer as String] as? NSNumber)?.intValue ?? 0
         let isOnScreen = (info[kCGWindowIsOnscreen as String] as? NSNumber)?.boolValue ?? true
         return (layer: layer, isOnScreen: isOnScreen)
+    }
+
+    private func windowServerWindows(for pid: pid_t) -> [WindowServerWindowSnapshot] {
+        guard let infoList = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else {
+            return []
+        }
+
+        return infoList.enumerated().compactMap { index, info in
+            guard
+                (info[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == pid,
+                let id = (info[kCGWindowNumber as String] as? NSNumber)?.intValue,
+                let boundsDictionary = info[kCGWindowBounds as String] as? [String: Any]
+            else {
+                return nil
+            }
+
+            var bounds = CGRect.zero
+            guard CGRectMakeWithDictionaryRepresentation(boundsDictionary as CFDictionary, &bounds) else {
+                return nil
+            }
+
+            return WindowServerWindowSnapshot(
+                id: id,
+                pid: Int32(pid),
+                frame: bounds,
+                title: info[kCGWindowName as String] as? String,
+                layer: (info[kCGWindowLayer as String] as? NSNumber)?.intValue ?? 0,
+                alpha: (info[kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 1,
+                isOnScreen: (info[kCGWindowIsOnscreen as String] as? NSNumber)?.boolValue ?? true,
+                zOrderIndex: index
+            )
+        }
     }
 }
 

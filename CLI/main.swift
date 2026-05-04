@@ -23,6 +23,8 @@ do {
         try post(message: YabaiBridgeMessage(action: .pause, seconds: seconds))
     case "show-settings":
         try post(message: YabaiBridgeMessage(action: .showSettings))
+    case "request-accessibility":
+        try post(message: YabaiBridgeMessage(action: .requestAccessibility))
     case "increase-intensity":
         try post(message: YabaiBridgeMessage(action: .increaseIntensity))
     case "decrease-intensity":

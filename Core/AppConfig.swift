@@ -3,6 +3,10 @@ import Carbon.HIToolbox
 
 public struct AppConfig: Codable, Equatable, Sendable {
     public static let supportedSchemaVersion = 1
+    public static let defaultIgnoreRules: [IgnoreRule] = [
+        .init(type: .bundleId, pattern: "com.apple.finder"),
+        .init(type: .bundleId, pattern: "com.apple.Photos")
+    ]
 
     public enum FocusMode: String, Codable, Sendable {
         case frontWindowOnly
@@ -136,7 +140,7 @@ public struct AppConfig: Codable, Equatable, Sendable {
         integration: Integration = .init(),
         general: General = .init(),
         shortcuts: Shortcuts = .init(),
-        ignoreRules: [IgnoreRule] = [.init(type: .bundleId, pattern: "com.apple.finder")],
+        ignoreRules: [IgnoreRule] = AppConfig.defaultIgnoreRules,
         logging: Logging = .init()
     ) {
         self.schemaVersion = schemaVersion
@@ -179,7 +183,7 @@ public struct AppConfig: Codable, Equatable, Sendable {
         integration = try container.decodeIfPresent(Integration.self, forKey: .integration) ?? .init()
         general = try container.decodeIfPresent(General.self, forKey: .general) ?? .init()
         shortcuts = try container.decodeIfPresent(Shortcuts.self, forKey: .shortcuts) ?? .init()
-        ignoreRules = try container.decodeIfPresent([IgnoreRule].self, forKey: .ignoreRules) ?? [.init(type: .bundleId, pattern: "com.apple.finder")]
+        ignoreRules = try container.decodeIfPresent([IgnoreRule].self, forKey: .ignoreRules) ?? Self.defaultIgnoreRules
         logging = try container.decodeIfPresent(Logging.self, forKey: .logging) ?? .init()
     }
 

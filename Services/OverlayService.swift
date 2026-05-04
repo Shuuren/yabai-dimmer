@@ -78,7 +78,7 @@ final class OverlayPanel: NSPanel {
             defer: false
         )
         isReleasedWhenClosed = false
-        level = NSWindow.Level(Int(CGWindowLevelForKey(.screenSaverWindow)) - 1)
+        level = OverlayWindowLevel.dimming
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
         ignoresMouseEvents = true
         isOpaque = false
@@ -100,11 +100,13 @@ final class OverlayPanel: NSPanel {
         overlayView.overlayStyle = style
         overlayView.displayFrame = plan.display.frame
         overlayView.visibleFrame = plan.display.visibleFrame
-        overlayView.cutouts = plan.cutouts
+        overlayView.cutouts = plan.relativeWindowID == nil ? plan.cutouts : []
 
         if plan.hidden {
             hide(animated: animated)
         } else {
+            configureLevel(relativeWindowID: plan.relativeWindowID)
+            place(relativeWindowID: plan.relativeWindowID)
             show(opacity: style.opacity, animated: animated, durationMs: style.animationDurationMs)
         }
     }
@@ -117,11 +119,21 @@ final class OverlayPanel: NSPanel {
         animateAlpha(to: opacity, animated: animated, durationMs: durationMs)
     }
 
+    private func configureLevel(relativeWindowID: Int?) {
+        level = relativeWindowID == nil ? OverlayWindowLevel.dimming : .normal
+    }
+
+    private func place(relativeWindowID: Int?) {
+        guard let relativeWindowID else {
+            orderFrontRegardless()
+            return
+        }
+
+        order(.below, relativeTo: relativeWindowID)
+    }
+
     private func animateAlpha(to value: Double, animated: Bool, durationMs: Int) {
         if animated {
-            if value > 0 {
-                orderFrontRegardless()
-            }
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = Double(durationMs) / 1000
                 context.timingFunction = CAMediaTimingFunction(name: .easeOut)
@@ -133,9 +145,6 @@ final class OverlayPanel: NSPanel {
                 }
             }
         } else {
-            if value > 0 {
-                orderFrontRegardless()
-            }
             alphaValue = value
             if value == 0 {
                 orderOut(nil)
@@ -170,7 +179,13 @@ final class OverlayView: NSView {
         }
 
         let dimRect = GeometryPlanner.displayLocalVisibleRect(for: visibleFrame, in: displayFrame)
-        let boundsPath = NSBezierPath(rect: dimRect)
+        color.setFill()
+        NSBezierPath(rect: dimRect).fill()
+
+        guard let context = NSGraphicsContext.current?.cgContext else { return }
+        context.saveGState()
+        context.setBlendMode(.clear)
+
         for cutout in cutouts {
             let localRect = GeometryPlanner
                 .displayLocalRect(for: cutout, in: displayFrame)
@@ -182,13 +197,10 @@ final class OverlayView: NSView {
                     xRadius: overlayStyle.cutoutCornerRadius,
                     yRadius: overlayStyle.cutoutCornerRadius
                 )
-                boundsPath.append(rounded)
+                rounded.fill()
             }
         }
-        boundsPath.windingRule = .evenOdd
-
-        color.setFill()
-        boundsPath.fill()
+        context.restoreGState()
     }
 }
 

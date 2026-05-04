@@ -10,5 +10,11 @@ final class YabaiBridgeMessageTests: XCTestCase {
         XCTAssertEqual(decoded.event, original.event)
         XCTAssertEqual(decoded.windowID, original.windowID)
     }
-}
 
+    func testRequestAccessibilityActionRoundTrips() throws {
+        let original = YabaiBridgeMessage(action: .requestAccessibility)
+        let decoded = try YabaiBridgeMessage.decode(userInfo: try original.encodedUserInfo())
+
+        XCTAssertEqual(decoded.action, .requestAccessibility)
+    }
+}

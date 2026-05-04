@@ -32,6 +32,7 @@ public final class DimmerCoordinator {
 
     public var onSettingsStateChange: ((SettingsState) -> Void)?
     public var onShowSettingsRequested: (() -> Void)?
+    public var onAccessibilityGuideRequested: (() -> Void)?
 
     private let configService: ConfigService
     private let diagnostics: DiagnosticsService
@@ -121,7 +122,6 @@ public final class DimmerCoordinator {
                 usingYabaiHints: configService.currentConfig.integration.useYabaiHints
             )
             self.reevaluate(source: "startup", animated: false)
-            self.requestAccessibilityPromptIfNeeded(source: "startup")
         }
     }
 
@@ -290,12 +290,15 @@ public final class DimmerCoordinator {
     }
 
     public func requestAccessibilityPrompt() {
+        NSApp.activate(ignoringOtherApps: true)
         let granted = accessibilityService.requestPermissionPrompt()
         hasRequestedAccessibilityPromptThisLaunch = true
         if !granted {
             openAccessibilitySettings()
+            onAccessibilityGuideRequested?()
         }
         reevaluate(source: "permission_prompt", animated: false)
+        schedulePermissionRefreshes(source: "permission_prompt")
     }
 
     public func openConfigFolder() {
@@ -360,6 +363,8 @@ public final class DimmerCoordinator {
             reevaluate(source: "pause_signal", animated: true)
         case .showSettings:
             onShowSettingsRequested?()
+        case .requestAccessibility:
+            requestAccessibilityPrompt()
         case .increaseIntensity:
             adjustDimOpacity(delta: 0.2)
         case .decreaseIntensity:
@@ -384,8 +389,13 @@ public final class DimmerCoordinator {
                 self.accessibilityService.refreshNow(source: hintEvent.rawValue)
                 self.reevaluate(source: "\(hintEvent.rawValue)_settled", animated: true)
             }
-        case .windowFocused, .windowMoved, .windowResized, .windowDestroyed:
+        case .windowFocused, .windowResized:
             accessibilityService.refreshNow(source: hintEvent.rawValue)
+        case .windowMoved, .windowDestroyed:
+            accessibilityService.refreshNow(source: hintEvent.rawValue)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+                self?.accessibilityService.refreshNow(source: "\(hintEvent.rawValue)_settled")
+            }
         }
     }
 
@@ -422,10 +432,26 @@ public final class DimmerCoordinator {
     }
 
     private func openAccessibilitySettings() {
-        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") else {
-            return
+        let urls = [
+            "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility",
+            "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility"
+        ]
+        for urlString in urls {
+            guard let url = URL(string: urlString) else { continue }
+            if NSWorkspace.shared.open(url) {
+                return
+            }
         }
-        NSWorkspace.shared.open(url)
+    }
+
+    private func schedulePermissionRefreshes(source: String) {
+        for delay in [0.8, 2.0, 4.0] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                guard let self else { return }
+                self.accessibilityService.refreshNow(source: "\(source)_refresh")
+                self.reevaluate(source: "\(source)_refresh", animated: false)
+            }
+        }
     }
 
     private func currentEvaluation() -> StateEvaluation {

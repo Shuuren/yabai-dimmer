@@ -6,6 +6,18 @@ final class AppConfigTests: XCTestCase {
         XCTAssertNoThrow(try AppConfig.default.validated())
     }
 
+    func testDefaultConfigIncludesRemovablePhotosIgnoreRule() throws {
+        let config = AppConfig.default
+        let photosRule = IgnoreRule(type: .bundleId, pattern: "com.apple.Photos")
+
+        XCTAssertTrue(config.ignoreRules.contains(photosRule))
+
+        var editableConfig = config
+        editableConfig.ignoreRules.removeAll { $0 == photosRule }
+        XCTAssertFalse(editableConfig.ignoreRules.contains(photosRule))
+        XCTAssertNoThrow(try editableConfig.validated())
+    }
+
     func testInvalidOpacityFailsValidation() {
         var config = AppConfig.default
         config.overlayStyle.opacity = 1.2

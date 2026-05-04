@@ -15,8 +15,10 @@
 		29D48B1CC6CD15421CFA992C /* AppConfigTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49679921C783ECF5432A0D44 /* AppConfigTests.swift */; };
 		2D00B172D93527AE4ECCCA8A /* FileLocations.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5DD48C30F7E4C56E16DBFB6 /* FileLocations.swift */; };
 		304F199FB5E0B06B6CCC8835 /* StateEvaluator.swift in Sources */ = {isa = PBXBuildFile; fileRef = B05B633C90B9BE211F468D56 /* StateEvaluator.swift */; };
+		34CBF9BD8BC84589B12D7DF4 /* FocusedWindowSelector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65958728610B49129329831B /* FocusedWindowSelector.swift */; };
 		3C588B158FB847F544D0450D /* YabaiHintService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DB9F2326109186D8D5CFF85 /* YabaiHintService.swift */; };
 		59E9FB9A4E0501190E44B190 /* YabaiDimmerCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 9C99B38F07AF836E2B258769 /* YabaiDimmerCore.framework */; };
+		5AE24B63F54E4DE18B29148B /* FocusedWindowSelectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3559C943B96484292871390 /* FocusedWindowSelectionTests.swift */; };
 		5E28803390DD72864E2CB00F /* YabaiBridgeMessageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E35BE16253CB6C938039B56 /* YabaiBridgeMessageTests.swift */; };
 		64C892E3F94409B8A08AFA8D /* GeometryPlanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C90BEE41275055AE4EF204A /* GeometryPlanner.swift */; };
 		65F5E08A044ED38DE32D53BB /* YabaiDimmerCore.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 9C99B38F07AF836E2B258769 /* YabaiDimmerCore.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
@@ -25,9 +27,12 @@
 		6B6B0FEA4EABD2C5F66668F2 /* SettingsWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DCEF8CF1B5FBB6942104633 /* SettingsWindowController.swift */; };
 		7B1D4B8C1098F2E26FA1AF25 /* YabaiDimmerCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 9C99B38F07AF836E2B258769 /* YabaiDimmerCore.framework */; };
 		83741E1A1028B34A9882E9C8 /* Errors.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3BF3D8C096B32F58456138B /* Errors.swift */; };
+		887C30D21FDF42DEA60BA3BB /* OverlayWindowLevel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FB110E0E6C345E99A4B51E6 /* OverlayWindowLevel.swift */; };
 		921B6D6F5C8CBBE47A5CBEF8 /* YabaiDimmerCore.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 9C99B38F07AF836E2B258769 /* YabaiDimmerCore.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		9BA036B17DB97CC8212FB6D7 /* DiagnosticsWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37482A429C41ED3FD630DEF2 /* DiagnosticsWindowController.swift */; };
 		9F338137BF9D24D35FE76FDA /* StateEvaluatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B64418E2B1E61404FFDD536 /* StateEvaluatorTests.swift */; };
+		A0527D9B0D56A9715D3B4311 /* WindowServerGeometryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7D7A95A33C45D6A40D382A /* WindowServerGeometryTests.swift */; };
+		A4798574E84A83FE1B416C7A /* WindowServerGeometryResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7E177EB3A2D42DD80A14A10 /* WindowServerGeometryResolver.swift */; };
 		A3FD5860A499FED6ACE9D498 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08EFB988074632F8CA12ADD9 /* AppDelegate.swift */; };
 		AF1B2DFB6A62D922084340AB /* NotificationPayloads.swift in Sources */ = {isa = PBXBuildFile; fileRef = 113D4D4B8398F1F3ADCC7430 /* NotificationPayloads.swift */; };
 		B158535F33A9A7A93E80CEAD /* LogRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8450F2CA0C55619E0F4A6A48 /* LogRouter.swift */; };
@@ -106,15 +111,18 @@
 		22FB873F7C2DA9E946D9C34E /* ConfigService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfigService.swift; sourceTree = "<group>"; };
 		37482A429C41ED3FD630DEF2 /* DiagnosticsWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiagnosticsWindowController.swift; sourceTree = "<group>"; };
 		3DB9F2326109186D8D5CFF85 /* YabaiHintService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YabaiHintService.swift; sourceTree = "<group>"; };
+		3FB110E0E6C345E99A4B51E6 /* OverlayWindowLevel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverlayWindowLevel.swift; sourceTree = "<group>"; };
 		49679921C783ECF5432A0D44 /* AppConfigTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppConfigTests.swift; sourceTree = "<group>"; };
 		49DEB4FD25A91074AB3192C4 /* ydimmerctl */ = {isa = PBXFileReference; includeInIndex = 0; path = ydimmerctl; sourceTree = BUILT_PRODUCTS_DIR; };
 		4DCEF8CF1B5FBB6942104633 /* SettingsWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsWindowController.swift; sourceTree = "<group>"; };
 		4E0B7B762638BF355D16EFEC /* StatusItemController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusItemController.swift; sourceTree = "<group>"; };
 		4E35BE16253CB6C938039B56 /* YabaiBridgeMessageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YabaiBridgeMessageTests.swift; sourceTree = "<group>"; };
 		544E1AF1D52DDFC42665EAFB /* HotKeyService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotKeyService.swift; sourceTree = "<group>"; };
+		5A7D7A95A33C45D6A40D382A /* WindowServerGeometryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowServerGeometryTests.swift; sourceTree = "<group>"; };
 		5C90BEE41275055AE4EF204A /* GeometryPlanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeometryPlanner.swift; sourceTree = "<group>"; };
 		5E2553E4B8C54D1773570B07 /* DimmerCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DimmerCoordinator.swift; sourceTree = "<group>"; };
 		600BEFA0AB47A67F2AA10BD5 /* AccessibilityService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessibilityService.swift; sourceTree = "<group>"; };
+		65958728610B49129329831B /* FocusedWindowSelector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusedWindowSelector.swift; sourceTree = "<group>"; };
 		61C528A74F28CA2735229B70 /* DiagnosticsSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiagnosticsSnapshot.swift; sourceTree = "<group>"; };
 		63D4123B885D3820378578B2 /* YabaiDimmerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = YabaiDimmerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		81E2C73563032A138573F3DD /* OverlayService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverlayService.swift; sourceTree = "<group>"; };
@@ -128,7 +136,9 @@
 		B05B633C90B9BE211F468D56 /* StateEvaluator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StateEvaluator.swift; sourceTree = "<group>"; };
 		B62D56434B4B4EB7F5E446C2 /* ModifierKeyMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModifierKeyMonitor.swift; sourceTree = "<group>"; };
 		C3BF3D8C096B32F58456138B /* Errors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Errors.swift; sourceTree = "<group>"; };
+		C3559C943B96484292871390 /* FocusedWindowSelectionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusedWindowSelectionTests.swift; sourceTree = "<group>"; };
 		C622DC1CA3858CAE53F4AB61 /* ShortcutRecorderWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutRecorderWindowController.swift; sourceTree = "<group>"; };
+		C7E177EB3A2D42DD80A14A10 /* WindowServerGeometryResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowServerGeometryResolver.swift; sourceTree = "<group>"; };
 		D01A77668A8EA4D2287553F0 /* LoginItemService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginItemService.swift; sourceTree = "<group>"; };
 		E734101281F0F062A412255A /* Logging.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Logging.swift; sourceTree = "<group>"; };
 		EA805026419EB5B3DE2BFB61 /* DimmerTypes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DimmerTypes.swift; sourceTree = "<group>"; };
@@ -172,10 +182,13 @@
 				EA805026419EB5B3DE2BFB61 /* DimmerTypes.swift */,
 				C3BF3D8C096B32F58456138B /* Errors.swift */,
 				A5DD48C30F7E4C56E16DBFB6 /* FileLocations.swift */,
+				65958728610B49129329831B /* FocusedWindowSelector.swift */,
 				5C90BEE41275055AE4EF204A /* GeometryPlanner.swift */,
 				E734101281F0F062A412255A /* Logging.swift */,
 				113D4D4B8398F1F3ADCC7430 /* NotificationPayloads.swift */,
+				3FB110E0E6C345E99A4B51E6 /* OverlayWindowLevel.swift */,
 				B05B633C90B9BE211F468D56 /* StateEvaluator.swift */,
+				C7E177EB3A2D42DD80A14A10 /* WindowServerGeometryResolver.swift */,
 			);
 			path = Core;
 			sourceTree = "<group>";
@@ -237,8 +250,10 @@
 			isa = PBXGroup;
 			children = (
 				49679921C783ECF5432A0D44 /* AppConfigTests.swift */,
+				C3559C943B96484292871390 /* FocusedWindowSelectionTests.swift */,
 				FFDEA76B19FBC6663D86783E /* GeometryPlannerTests.swift */,
 				0B64418E2B1E61404FFDD536 /* StateEvaluatorTests.swift */,
+				5A7D7A95A33C45D6A40D382A /* WindowServerGeometryTests.swift */,
 				4E35BE16253CB6C938039B56 /* YabaiBridgeMessageTests.swift */,
 			);
 			path = Tests;
@@ -397,6 +412,7 @@
 				83741E1A1028B34A9882E9C8 /* Errors.swift in Sources */,
 				2D00B172D93527AE4ECCCA8A /* FileLocations.swift in Sources */,
 				C7680A98DD4EAFFB613D4296 /* FileLogStore.swift in Sources */,
+				34CBF9BD8BC84589B12D7DF4 /* FocusedWindowSelector.swift in Sources */,
 				64C892E3F94409B8A08AFA8D /* GeometryPlanner.swift in Sources */,
 				B66E34278CF6C30D30C34477 /* HotKeyService.swift in Sources */,
 				B158535F33A9A7A93E80CEAD /* LogRouter.swift in Sources */,
@@ -404,8 +420,10 @@
 				B9C6BF13172401473341C301 /* LoginItemService.swift in Sources */,
 				68CED944E1926BB0512CA39B /* ModifierKeyMonitor.swift in Sources */,
 				AF1B2DFB6A62D922084340AB /* NotificationPayloads.swift in Sources */,
+				887C30D21FDF42DEA60BA3BB /* OverlayWindowLevel.swift in Sources */,
 				C8F6A3B933E4905C5CB1173A /* OverlayService.swift in Sources */,
 				304F199FB5E0B06B6CCC8835 /* StateEvaluator.swift in Sources */,
+				A4798574E84A83FE1B416C7A /* WindowServerGeometryResolver.swift in Sources */,
 				3C588B158FB847F544D0450D /* YabaiHintService.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -423,8 +441,10 @@
 			buildActionMask = 2147483647;
 			files = (
 				29D48B1CC6CD15421CFA992C /* AppConfigTests.swift in Sources */,
+				5AE24B63F54E4DE18B29148B /* FocusedWindowSelectionTests.swift in Sources */,
 				F54D7AA545BF6CEE2049421F /* GeometryPlannerTests.swift in Sources */,
 				9F338137BF9D24D35FE76FDA /* StateEvaluatorTests.swift in Sources */,
+				A0527D9B0D56A9715D3B4311 /* WindowServerGeometryTests.swift in Sources */,
 				5E28803390DD72864E2CB00F /* YabaiBridgeMessageTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -594,6 +614,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
+					"@executable_path",
 					"@executable_path/../Frameworks",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.renshuuuu.yabaidimmer.ydimmerctl;
@@ -665,6 +686,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
+					"@executable_path",
 					"@executable_path/../Frameworks",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.renshuuuu.yabaidimmer.ydimmerctl;

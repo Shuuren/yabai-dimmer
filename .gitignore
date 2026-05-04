@@ -10,5 +10,5 @@ xcuserdata/
 *.orig
 *.playground
 build/
+logs/
 YabaiDimmer.xcodeproj/project.xcworkspace/xcuserdata/
-

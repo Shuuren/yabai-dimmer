@@ -9,6 +9,7 @@ public struct WindowSnapshot: Codable, Equatable, Sendable {
     public var subrole: String?
     public var layer: Int?
     public var isOnScreen: Bool
+    public var zOrderIndex: Int?
 
     public init(
         id: Int? = nil,
@@ -17,7 +18,8 @@ public struct WindowSnapshot: Codable, Equatable, Sendable {
         role: String? = nil,
         subrole: String? = nil,
         layer: Int? = nil,
-        isOnScreen: Bool = true
+        isOnScreen: Bool = true,
+        zOrderIndex: Int? = nil
     ) {
         self.id = id
         self.frame = frame
@@ -26,6 +28,7 @@ public struct WindowSnapshot: Codable, Equatable, Sendable {
         self.subrole = subrole
         self.layer = layer
         self.isOnScreen = isOnScreen
+        self.zOrderIndex = zOrderIndex
     }
 
     public var area: CGFloat {
@@ -38,13 +41,34 @@ public struct WindowSnapshot: Codable, Equatable, Sendable {
         if let layer, layer != 0 {
             return true
         }
-        if normalizedSubrole.contains("floating") || normalizedSubrole.contains("dialog") || normalizedSubrole.contains("system") {
+        if normalizedSubrole.contains("floating") ||
+            normalizedSubrole.contains("dialog") ||
+            normalizedSubrole.contains("popover") ||
+            normalizedSubrole.contains("system") {
             return true
         }
         if normalizedTitle.contains("picture in picture") || normalizedTitle == "pip" {
             return true
         }
         return false
+    }
+
+    public func isLikelyAuxiliary(relativeTo window: WindowSnapshot) -> Bool {
+        guard !frame.isEmpty, !frame.isNull, !window.frame.isEmpty, !window.frame.isNull else {
+            return false
+        }
+        guard area < window.area * 0.55 else {
+            return false
+        }
+        let center = CGPoint(x: frame.midX, y: frame.midY)
+        return window.frame.contains(center)
+    }
+
+    public func representsSameWindow(as window: WindowSnapshot) -> Bool {
+        if let id, let otherID = window.id {
+            return id == otherID
+        }
+        return frame.equalTo(window.frame)
     }
 }
 
@@ -60,6 +84,7 @@ public struct FocusedWindowSnapshot: Codable, Equatable, Sendable {
     public var layer: Int?
     public var appWindows: [WindowSnapshot]
     public var timestamp: Date
+    public var zOrderIndex: Int?
 
     public init(
         id: Int? = nil,
@@ -72,7 +97,8 @@ public struct FocusedWindowSnapshot: Codable, Equatable, Sendable {
         subrole: String? = nil,
         layer: Int? = nil,
         appWindows: [WindowSnapshot] = [],
-        timestamp: Date = Date()
+        timestamp: Date = Date(),
+        zOrderIndex: Int? = nil
     ) {
         self.id = id
         self.pid = pid
@@ -85,6 +111,7 @@ public struct FocusedWindowSnapshot: Codable, Equatable, Sendable {
         self.layer = layer
         self.appWindows = appWindows
         self.timestamp = timestamp
+        self.zOrderIndex = zOrderIndex
     }
 
     public var primaryWindow: WindowSnapshot {
@@ -94,7 +121,8 @@ public struct FocusedWindowSnapshot: Codable, Equatable, Sendable {
             title: title,
             role: role,
             subrole: subrole,
-            layer: layer
+            layer: layer,
+            zOrderIndex: zOrderIndex
         )
     }
 }
@@ -139,11 +167,13 @@ public struct OverlayPlan: Equatable, Sendable {
     public var display: DisplaySnapshot
     public var cutouts: [CGRect]
     public var hidden: Bool
+    public var relativeWindowID: Int?
 
-    public init(display: DisplaySnapshot, cutouts: [CGRect], hidden: Bool) {
+    public init(display: DisplaySnapshot, cutouts: [CGRect], hidden: Bool, relativeWindowID: Int? = nil) {
         self.display = display
         self.cutouts = cutouts
         self.hidden = hidden
+        self.relativeWindowID = relativeWindowID
     }
 }
 

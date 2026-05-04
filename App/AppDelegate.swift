@@ -20,13 +20,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.settingsWindowController?.update(state: state)
             self?.statusItemController.apply(state: state)
         }
+        coordinator.onAccessibilityGuideRequested = { [weak self] in
+            self?.settingsWindowController?.presentAccessibilityGuide()
+        }
 
         coordinator.start()
         settingsWindowController = SettingsWindowController(
             coordinator: coordinator,
             diagnosticsController: diagnosticsController
         )
-        showSettings()
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
